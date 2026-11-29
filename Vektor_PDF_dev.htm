@@ -57,6 +57,8 @@
   fieldset.closed .fsum { display: block; }
   fieldset.closed { padding-top: 2px; padding-bottom: 4px; }
   .secbar { text-align: right; margin: -4px 4px 4px 0; font-size: 0.92em; }
+  .uimode { float: left; margin-left: 6px; color: #4a6a85; }
+  .uimode label { margin-right: 0.5em; }
   .secall { color: #1f5f99; text-decoration: none; white-space: nowrap; }
   .secall:hover { text-decoration: underline; }
   .stymenu { border: 1px solid #ccc; background: #fafafa; padding: 0.3em 0.6em; margin: 0.3em 0 0.2em 0; }
@@ -163,6 +165,11 @@
   <input class="ver" type="text" id="Version" readonly tabindex="-1">
 </h2>
 <div class="secbar">
+  <span class="uimode" title="Einfach: nur die wichtigsten Einstellungen – ausgeblendete gelten weiter" data-title-en="Simple: only the main settings – hidden ones still apply">
+    <span class="t" data-en="View:">Ansicht:</span>
+    <label><input type="radio" name="UiMode" value="1" onclick="syncAll()"> <span class="t" data-en="Simple">Einfach</span></label>
+    <label><input type="radio" name="UiMode" value="2" onclick="syncAll()"> <span class="t" data-en="Advanced">Erweitert</span></label>
+  </span>
   <a href="#" class="secall" onclick="setAllSecs(true); return false;" title="Alle Bereiche zuklappen – nur die Zusammenfassungen zeigen" data-title-en="Collapse all sections – show the summaries only">&#9658; <span class="t" data-en="Collapse all">Alle zu</span></a>
   &nbsp;&nbsp;<a href="#" class="secall" onclick="setAllSecs(false); return false;" title="Alle Bereiche aufklappen" data-title-en="Expand all sections">&#9660; <span class="t" data-en="Expand all">Alle auf</span></a>
 </div>
@@ -175,16 +182,16 @@
     <tr><td><span class="t" data-en="Line width:">Linienstärke:</span></td>
       <td><input class="num" type="text" id="LineWidth"> mm
       <span class="hint t" data-en="&nbsp;0.3 fine · 0.5 normal · 1.0 bold">&nbsp;0,3 fein · 0,5 normal · 1,0 kräftig</span></td></tr>
-    <tr><td><span class="t" data-en="Colour:">Farbe:</span></td><td>
+    <tr data-adv="1"><td><span class="t" data-en="Colour:">Farbe:</span></td><td>
       <span class="hint t" data-en="as in VCarve (colour of the layer)">wie in VCarve (Farbe des Layers)</span></td></tr>
-    <tr><td><span class="t" data-en="Per layer:">Je Layer:</span></td><td>
+    <tr data-adv="styles"><td><span class="t" data-en="Per layer:">Je Layer:</span></td><td>
       <a href="#" id="StyleBtn" class="abtn" onclick="toggleMenu('StyleMenu', 'StyleArrow'); return false;" title="Strichart und Linienstärke für einzelne Layer festlegen" data-title-en="Set line type and line width for individual layers"><span class="t" data-en="Line types">Linienarten</span> <span id="StyleArrow">&#9658;</span></a>
       <span class="hint" id="StyleInfo"></span></td></tr>
   </table>
-  <div id="StyleMenu" class="stymenu" style="display:none">
+  <div data-adv="styles"><div id="StyleMenu" class="stymenu" style="display:none">
     <div id="StyleBox"></div>
     <span class="hint t" data-en="Width empty = line width from above. Remembered by layer name.">Stärke leer = Linienstärke von oben. Wird je Layername gemerkt.</span>
-  </div>
+  </div></div>
   <input type="text" id="LayerStyle" style="display:none">
   </div>
 </fieldset>
@@ -195,12 +202,12 @@
   <div class="fbody">
   <label><input type="radio" name="Source" value="1"> <span class="t" data-en="Selected only">Nur ausgewählte</span></label>&nbsp;&nbsp;
   <label><input type="radio" name="Source" value="2"> <span class="t" data-en="All visible layers">Alle sichtbaren Ebenen</span></label>&nbsp;&nbsp;
-  <label><input type="radio" name="Source" value="3"> <span class="t" data-en="Chosen layers:">Gewählte Layer:</span></label>
-  <div id="LayerBox" class="layers"></div>
+  <span data-adv="src3"><label><input type="radio" name="Source" value="3"> <span class="t" data-en="Chosen layers:">Gewählte Layer:</span></label></span>
+  <div data-adv="src3"><div id="LayerBox" class="layers"></div></div>
   <input type="text" id="LayerList" style="display:none"><input type="text" id="LayerSel" style="display:none">
-  <br><span class="t" data-en="Sheets:">Seiten:</span>&nbsp;
+  <div data-adv="sheets" style="margin-top:0.3em"><span class="t" data-en="Sheets:">Seiten:</span>&nbsp;
   <label><input type="radio" name="SheetMode" value="1"> <span class="t" data-en="Current sheet">Aktuelle Seite</span></label>&nbsp;&nbsp;
-  <label><input type="radio" name="SheetMode" value="2"> <span class="t" data-en="All sheets (one PDF page each)">Alle Seiten (je eine PDF-Seite)</span></label>
+  <label><input type="radio" name="SheetMode" value="2"> <span class="t" data-en="All sheets (one PDF page each)">Alle Seiten (je eine PDF-Seite)</span></label></div>
   </div>
 </fieldset>
 
@@ -208,7 +215,7 @@
   <legend onclick="toggleSec('dims')" title="Klicken: auf- oder zuklappen" data-title-en="Click to expand or collapse"><span class="farr" id="Arr_dims">&#9660;</span> <span class="t" data-en="Dimensions">Bemaßung</span></legend>
   <div class="fsum" id="Sum_dims" onclick="toggleSec('dims')"></div>
   <div class="fbody">
-  <div class="vhint"><a href="#" id="DimStd" class="abtn" style="float:right; margin:0 0 0 0.6em; background:#fff;" onclick="dimStandard(); return false;" title="Bemaßung auf die Grundeinstellung: nur Vectric-Bemaßung, Auto- und Reihenbemaßung aus" data-title-en="Reset dimensions to the default: Vectric dimensions only, auto and row dimensions off"><span class="t" data-en="Default">Standard</span></a><span class="t" data-en="Vectric dimensions are largely taken over and redrawn – auto dimensions instead or in addition.">Vectric-Bemaßungen werden weitgehend übernommen und neu gezeichnet – Autobemaßung alternativ oder ergänzend.</span></div>
+  <div class="vhint" data-adv="1"><a href="#" id="DimStd" class="abtn" style="float:right; margin:0 0 0 0.6em; background:#fff;" onclick="dimStandard(); return false;" title="Bemaßung auf die Grundeinstellung: nur Vectric-Bemaßung, Auto- und Reihenbemaßung aus" data-title-en="Reset dimensions to the default: Vectric dimensions only, auto and row dimensions off"><span class="t" data-en="Default">Standard</span></a><span class="t" data-en="Vectric dimensions are largely taken over and redrawn – auto dimensions instead or in addition.">Vectric-Bemaßungen werden weitgehend übernommen und neu gezeichnet – Autobemaßung alternativ oder ergänzend.</span></div>
   <div class="dimbtns">
     <span class="hidecb"><input type="checkbox" id="DimAuto"><input type="checkbox" id="VDimOff"></span>
     <table class="dsl"><tr>
@@ -225,7 +232,7 @@
       <td class="dset"><a href="#" id="AutoBtn" class="abtn" onclick="toggleAutoMenu(); return false;" title="Was die Autobemaßung bemaßt" data-title-en="What auto dimensioning measures"><span class="t" data-en="Auto settings">Auto-Einstellungen</span> <span id="AutoArrow">&#9658;</span></a></td>
     </tr></table>
   </div>
-  <div class="rowdim">
+  <div class="rowdim" data-adv="row">
     <span class="hidecb"><input type="radio" name="RowRef" value="1"><input type="radio" name="RowRef" value="2"><input type="radio" name="RowRef" value="3"></span>
     <table class="dsl" id="RowTab"><tr>
       <td class="dhide"><label title="Gemessen ab der linken unteren Ecke: X unten, Y links – eigener Schalter, unabhängig von der Autobemaßung" data-title-en="Measured from the lower left corner: X below, Y on the left – own switch, independent of auto dimensions"><input type="checkbox" id="RowOn" onclick="syncAll()"> <span class="t" data-en="Row dimensions">Reihenbemaßung</span></label></td>
@@ -278,21 +285,23 @@
       <label><input type="radio" name="DimColor" value="3"> <span class="t" data-en="Red">Rot</span></label>
       <label><input type="radio" name="DimColor" value="4"> <span class="t" data-en="Green">Grün</span></label>
       <label><input type="radio" name="DimColor" value="5"> <span class="t" data-en="Grey">Grau</span></label></td></tr>
-    <tr><td><span class="t" data-en="Line width:">Linienstärke:</span></td>
+    <tr data-adv="1"><td><span class="t" data-en="Line width:">Linienstärke:</span></td>
       <td><input class="num" type="text" id="DimLineWidth"> mm
       <span class="hint t" data-en="&nbsp;dimension lines (default 0.25)">&nbsp;Maßlinien (Standard 0,25)</span></td></tr>
-    <tr><td><span class="t" data-en="Arrow size:">Pfeilgröße:</span></td>
+    <tr data-adv="1"><td><span class="t" data-en="Arrow size:">Pfeilgröße:</span></td>
       <td><input class="num" type="text" id="ArrowSize"> mm
       <span class="hint t" data-en="&nbsp;length of arrow heads (default 2.5)">&nbsp;Länge der Pfeilspitzen (Standard 2,5)</span></td></tr>
     <tr><td><span class="t" data-en="Font size:">Schriftgröße:</span></td>
       <td><input class="num" type="text" id="FontSize"> mm
       <span id="FontWarn" class="fwarn" style="display:none"><span class="t" data-en="&nbsp;large for <span class=&quot;pname&quot;>A4</span> – drawing gets small">&nbsp;groß für <span class="pname">A4</span> – Zeichnung wird klein</span></span></td></tr>
-    <tr><td></td>
+    <tr data-adv="1"><td></td>
       <td><label><input type="checkbox" id="DimAutoSize"> <span class="t" data-en="Scale with drawing:">Mit Maßstab skalieren:</span></label>
         <input class="num" type="text" id="DimModelSize" style="width:3.5em"> <span class="t" data-en="mm in drawing, min.">mm in der Zeichnung, min.</span>
         <input class="num" type="text" id="DimMinFont" style="width:3em"> mm</td></tr>
-    <tr><td></td>
+    <tr data-adv="1"><td></td>
       <td><label><input type="checkbox" id="DimTextInline"> <span class="t" data-en="Value inside the dimension line (like Vectric)">Maßzahl in der Maßlinie (wie Vectric)</span></label></td></tr>
+    <tr data-adv="subst"><td></td>
+      <td><label title="Kann ein Vectric-Maß nicht sicher gelesen werden (meist sehr kleine Maße), misst das Gadget stattdessen das nächste kleine Teil daneben – mit * markiert, bitte kontrollieren. Bei Schrägmaßen oft falsch." data-title-en="If a Vectric dimension cannot be read reliably (mostly very small ones), the gadget measures the nearest small part instead – marked *, please check. Often wrong for aligned dimensions."><input type="checkbox" id="DimSubst"> <span class="t" data-en="Replace unreadable Vectric dimensions (*)">Nicht lesbare Vectric-Maße ersetzen (*)</span></label></td></tr>
   </table>
   </div>
 </fieldset>
@@ -303,7 +312,7 @@
   <div class="fbody">
   <table>
     <tr><td><span class="t" data-en="Title:">Titel:</span></td><td><input class="txt" type="text" id="Title"></td></tr>
-    <tr><td><span class="t" data-en="Note:">Notiz:</span></td><td><input class="txt" type="text" id="Note"></td></tr>
+    <tr data-adv="note"><td><span class="t" data-en="Note:">Notiz:</span></td><td><input class="txt" type="text" id="Note"></td></tr>
   </table>
   <label><input type="checkbox" id="ShowScale"> <span class="t" data-en="Show scale, unit and date at the bottom">Maßstab, Einheit und Datum unten anzeigen</span></label>
   </div>
@@ -324,17 +333,17 @@
     <option>1:20</option><option>1:25</option><option>1:50</option><option>1:100</option>
     <option>2:1</option><option>5:1</option>
   </select>
-  <br><span class="t" data-en="Paper:">Papier:</span>&nbsp;
+  <div data-adv="letter"><span class="t" data-en="Paper:">Papier:</span>&nbsp;
   <label><input type="radio" name="Paper" value="1" onclick="syncAll()"> A4</label>&nbsp;
-  <label title="US Letter 8,5 × 11 Zoll (216 × 279 mm)" data-title-en="US Letter 8.5 × 11 in (216 × 279 mm)"><input type="radio" name="Paper" value="2" onclick="syncAll()"> Letter</label>
-  <br><span class="t" data-en="Orientation:">Ausrichtung:</span>&nbsp;
+  <label title="US Letter 8,5 × 11 Zoll (216 × 279 mm)" data-title-en="US Letter 8.5 × 11 in (216 × 279 mm)"><input type="radio" name="Paper" value="2" onclick="syncAll()"> Letter</label></div>
+  <div><span class="t" data-en="Orientation:">Ausrichtung:</span>&nbsp;
   <label><input type="radio" name="Orient" value="1"> <span class="t" data-en="Automatic">Automatisch</span></label>&nbsp;
   <label><input type="radio" name="Orient" value="2"> <span class="t" data-en="Portrait">Hochformat</span></label>&nbsp;
-  <label><input type="radio" name="Orient" value="3"> <span class="t" data-en="Landscape">Querformat</span></label>
-  <table>
+  <label><input type="radio" name="Orient" value="3"> <span class="t" data-en="Landscape">Querformat</span></label></div>
+  <table data-adv="1">
     <tr><td><span class="t" data-en="Margin:">Rand:</span></td><td><input class="num" type="text" id="Margin"> mm</td></tr>
   </table>
-  <label><input type="checkbox" id="DrawBorder"> <span class="t" data-en="Print material outline in grey">Materialumriss grau mitdrucken</span></label>
+  <label data-adv="border"><input type="checkbox" id="DrawBorder"> <span class="t" data-en="Print material outline in grey">Materialumriss grau mitdrucken</span></label>
   </div>
 </fieldset>
 
@@ -752,6 +761,34 @@ function syncSums() {
     if (el.getAttribute("data-sum") != txt) { el.setAttribute("data-sum", txt); el.innerHTML = htmlEsc(txt); el.title = txt; }
   }
 }
+// ---------- Ansicht Einfach / Erweitert ----------
+// Elemente mit data-adv sind in "Einfach" ausgeblendet; ihre Einstellungen gelten weiter.
+// Ist eine solche Einstellung gerade aktiv (z. B. Reihenbemassung an, Letter), bleibt sie sichtbar.
+var advEls = null;
+function advKeep(k) {
+  if (k == "styles") { var n = 0, sm = styleMap(); for (var i = 0; i < styleNames.length; i++) if (sm.map[styleNames[i]]) n++; return n > 0; }
+  if (k == "src3") return radioVal("Source") == "3";
+  if (k == "sheets") return radioVal("SheetMode") == "2";
+  if (k == "row") return fchk("RowOn");
+  if (k == "note") return fval("Note") != "";
+  if (k == "letter") return radioVal("Paper") == "2";
+  if (k == "border") return fchk("DrawBorder");
+  if (k == "subst") return fchk("DimSubst");
+  return false;
+}
+function syncMode() {
+  if (!advEls) {
+    advEls = [];
+    var all = document.getElementsByTagName("*");
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute && all[i].getAttribute("data-adv")) advEls.push(all[i]);
+  }
+  var simple = radioVal("UiMode") != "2", changed = false;
+  for (var j = 0; j < advEls.length; j++) {
+    var el = advEls[j], d = (simple && !advKeep(el.getAttribute("data-adv"))) ? "none" : "";
+    if (el.style.display != d) { el.style.display = d; changed = true; }
+  }
+  if (changed) applyZoom(true);
+}
 function syncLayerBox() {
   var r = document.getElementsByName("Source"), on = false;
   for (var i = 0; i < r.length; i++) if (r[i].checked && r[i].value == "3") on = true;
@@ -950,7 +987,7 @@ function syncPdfAsk() {
   var v = (e.value || "").replace(/^\s+|\s+$/g, "");
   a.value = (v == "") ? "1" : "0";
 }
-function syncAll() { syncLang(); syncDimLayer(); buildLayers(); buildStyles(); syncLayerBox(); syncSlider(); syncRowSlider(); syncAutoMenu(); syncFontWarn(); syncPaper(); syncPdfAsk(); applyCollapsed(); syncSums(); applyZoom(false); }
+function syncAll() { syncLang(); syncDimLayer(); buildLayers(); buildStyles(); syncLayerBox(); syncSlider(); syncRowSlider(); syncAutoMenu(); syncFontWarn(); syncPaper(); syncPdfAsk(); applyCollapsed(); syncMode(); syncSums(); applyZoom(false); }
 
 window.onload = function () {
   reportScreen();

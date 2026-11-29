@@ -60,6 +60,8 @@ end
 local skipped = 0
 local vdims = {}                    -- gesammelte Vectric-Bemassungen { obj, sheet }
 local vdim_ok, vdim_unsure = 0, 0
+local vdim_subst = 0                -- davon automatisch ergaenzt (mit * markiert)
+local subst_on = false              -- Schalter "Nicht lesbare Vectric-Masse ersetzen (*)"
 local use_vdims = false             -- Vectric-Masse nur aus eingeschalteten Layern (wie in VCarve angezeigt)
 local vdims_off = false             -- Schalter "Vectric-Bemassung aus": keine Vectric-Masse ins PDF
 local diag_path = nil               -- Datei fuer die Vectric-Mass-Diagnose (vdim_diag.txt im Gadget-Ordner)
@@ -1076,27 +1078,68 @@ local function VectricDimLine(job, obj, in_mm, known_k)
       local len, cross = hz and w or h, hz and h or w
       local ax = hz and 1 or 2
       local clo, chi = hz and y0 or x0, hz and y1 or x1
+      -- liefert den Fangpunkt: Lage quer (o), Abstand zum Rahmen und Lage in Messrichtung (a).
+      -- Gemessen wird bis zum Fangpunkt, nicht bis zur Rahmenkante: der Rahmen ist durch die
+      -- Strichstaerke der Hilfslinien etwas breiter (z. B. 161,56 statt 161,49).
       local function Far(v)
-        local best, bd = nil, math.huge
+        local best, bd, ba = nil, math.huge, v
         for _, q in ipairs(verts) do
           if math.abs(q[ax] - v) < tol then
             local o = q[3 - ax]
             local d = (o < clo and clo - o) or (o > chi and o - chi) or 0
-            if d < bd then best, bd = o, d end
+            if d < bd - 1e-9 or (math.abs(d - bd) <= 1e-9 and math.abs(q[ax] - v) < math.abs(ba - v)) then
+              best, bd, ba = o, d, q[ax]
+            end
           end
         end
-        return best, bd
+        if math.abs(ba - v) > 0.3 * tol then ba = v end   -- nur kleine Korrektur, sonst Rahmenkante
+        return best, bd, ba
       end
-      local o0, d0 = Far(hz and x0 or y0)
-      local o1, d1 = Far(hz and x1 or y1)
+      local o0, d0, a0 = Far(hz and x0 or y0)
+      local o1, d1, a1 = Far(hz and x1 or y1)
       local near_ok = o0 and o1 and math.max(d0, d1) <= math.max(6 * tol, 1.2 * cross)
       if o0 and o1 and (len > 2 * cross or near_ok) and
          not ((o0 < clo and o1 > chi) or (o0 > chi and o1 < clo)) then
         local om = (o0 + o1) / 2
         local c = (math.abs(chi - om) > math.abs(clo - om)) and (chi - 0.08 * cross) or (clo + 0.08 * cross)
-        if hz then return { x0, c, x1, c, p1 = { x0, o0 }, p2 = { x1, o1 } } end
-        return { c, y0, c, y1, p1 = { o0, y0 }, p2 = { o1, y1 } }
+        if hz then return { a0, c, a1, c, p1 = { a0, o0 }, p2 = { a1, o1 } } end
+        return { c, a0, c, a1, p1 = { o0, a0 }, p2 = { o1, a1 } }
       end
+    end
+    -- 3d) kurzes Mass mit Pfeilen innen, Zahl in Messrichtung hinter einem Ende (z. B. "13.0" ueber einem
+    --     senkrechten Mass): ein Messpunkt liegt genau auf der Rahmenkante, der andere im Rahmen; auf der
+    --     anderen Seite steht nur die Zahl ueber. Beide Punkte auf gleicher Hoehe knapp neben dem Rahmen.
+    for _, hz in ipairs({ w >= h, w < h }) do
+      local ax = hz and 1 or 2
+      local lo, hi = hz and x0 or y0, hz and x1 or y1
+      local clo, chi = hz and y0 or x0, hz and y1 or x1
+      local maxgap = math.max(6 * tol, 1.2 * (chi - clo))
+      local best, bscore = nil, math.huge
+      for _, p in ipairs(verts) do
+        local pa, pc = p[ax], p[3 - ax]
+        local dc = (pc < clo and clo - pc) or (pc > chi and pc - chi) or nil
+        local at_lo, at_hi = math.abs(pa - lo) < 0.05 * tol, math.abs(pa - hi) < 0.05 * tol
+        if dc and dc <= maxgap and (at_lo or at_hi) then
+          for _, q in ipairs(verts) do
+            local qa, qc = q[ax], q[3 - ax]
+            if math.abs(qc - pc) < 0.5 * tol then
+              local inside = at_lo and (qa > lo + 3 * tol and qa < hi - 1.5 * tol)
+                          or at_hi and (qa < hi - 3 * tol and qa > lo + 1.5 * tol)
+              if inside then
+                local a1, a2 = math.min(pa, qa), math.max(pa, qa)
+                local sc = dc + 0.01 * (a2 - a1)
+                if sc < bscore then
+                  bscore = sc
+                  local c = (clo + chi) / 2
+                  if hz then best = { a1, c, a2, c, p1 = { a1, pc }, p2 = { a2, pc } }
+                  else best = { c, a1, c, a2, p1 = { pc, a1 }, p2 = { pc, a2 } } end
+                end
+              end
+            end
+          end
+        end
+      end
+      if best then return best end
     end
     -- 3b) schmales Mass ohne bekannten Pfeilueberstand: zwei Punkte auf gleicher Hoehe knapp
     --     ausserhalb des Rahmens, innerhalb seiner Breite; links und rechts stehen die Pfeile ueber
@@ -1150,6 +1193,53 @@ local function VectricDimLine(job, obj, in_mm, known_k)
   end
 end
 
+-- Plausibilitaet eines erkannten waagrechten/senkrechten Vectric-Masses. Bei sehr kleinen Massen besteht
+-- der Rahmen fast nur aus der Zahl; dann koennen falsche Punkte passen. Lieber weglassen als falsch zeichnen.
+-- Rueckgabe: true = plausibel, sonst false und Grund (fuer die Diagnose)
+local function DimPlausible(obj, l, in_mm)
+  if not l or l.radius or l.angle or l.diag or not (l.p1 and l.p2) then return true end
+  local okb, box = pcall(function() return obj:GetBoundingBox() end)
+  if not okb or box == nil then return true end
+  local hz = math.abs(l[2] - l[4]) < 1e-6
+  local vt = math.abs(l[1] - l[3]) < 1e-6
+  if not (hz or vt) then return true end            -- schraege Masse: eigene Regeln
+  local tol = in_mm and 1.0 or 0.04
+  local len = math.abs(hz and (l[3] - l[1]) or (l[4] - l[2]))
+  local clo, chi = hz and box.MinY or box.MinX, hz and box.MaxY or box.MaxX
+  local cross = chi - clo
+  -- 1) Messpunkte weit weg vom Rahmen (quer zur Messrichtung)
+  local limit = math.max(6 * tol, 1.5 * len, 1.2 * cross)
+  for _, p in ipairs({ l.p1, l.p2 }) do
+    local c = hz and p[2] or p[1]
+    local d = (c < clo and clo - c) or (c > chi and c - chi) or 0
+    if d > limit then return false, string.format("Messpunkt %.1f weit vom Rahmen", d) end
+  end
+  -- 1b) die beiden Messpunkte liegen quer weit auseinander (bei einem kleinen Mass: Punkte zweier
+  --     verschiedener Kanten erwischt, z. B. 2,08 statt 1,03 an einem Schlitz)
+  do
+    local c1, c2 = hz and l.p1[2] or l.p1[1], hz and l.p2[2] or l.p2[1]
+    if math.abs(c1 - c2) > math.max(3 * tol, 2 * len) then
+      return false, string.format("Messpunkte quer %.1f auseinander", math.abs(c1 - c2))
+    end
+  end
+  -- 1c) beide Messpunkte muessen quer auf derselben Seite des Rahmens liegen (Hilfslinien laufen vom
+  --     Teil zur Masslinie); einer darueber und einer darunter bzw. im Rahmen -> falsche Punkte
+  do
+    local e = 0.3 * tol
+    local function side(cc) if cc <= clo + e then return -1 elseif cc >= chi - e then return 1 end return 0 end
+    local s1 = side(hz and l.p1[2] or l.p1[1])
+    local s2 = side(hz and l.p2[2] or l.p2[1])
+    if s1 ~= s2 or s1 == 0 then return false, "Messpunkte nicht auf derselben Seite" end
+  end
+  -- 2) beide Messpunkte mitten im Rahmen (quer): die Hilfslinien liefen durch die Zahl
+  local m = 0.15 * cross
+  local c1, c2 = hz and l.p1[2] or l.p1[1], hz and l.p2[2] or l.p2[1]
+  if cross > 2 * tol and c1 > clo + m and c1 < chi - m and c2 > clo + m and c2 < chi - m then
+    return false, "Messpunkte mitten im Rahmen"
+  end
+  return true
+end
+
 local function DiagDim(vd, l, pass)
   local okb, box = pcall(function() return vd.obj:GetBoundingBox() end)
   local okc, cn = pcall(function() return vd.obj.ClassName end)
@@ -1179,10 +1269,58 @@ local function DiagDim(vd, l, pass)
 end
 
 -- layer_filter: nil = alle sichtbaren Layer, sonst Tabelle { [NormName] = true } der gewaehlten Layer
+-- Ersatz fuer ein nicht lesbares Vectric-Mass: Breite bzw. Hoehe des naechsten kleinen geschlossenen
+-- Vektors, der beim Rahmen liegt (meist bemasst man so kleine Dinge wie Schlitze oder Bohrungen).
+-- Liegt der Rahmen ueber/unter dem Teil -> Breite, links/rechts daneben -> Hoehe.
+-- used: schon ersetzte Teile je Richtung, damit zwei Masse am selben Schlitz verschiedene Teile nehmen.
+local function SubstDim(obj, boxes, used, in_mm, sheet)
+  local okb, b = pcall(function() return obj:GetBoundingBox() end)
+  if not okb or b == nil then return nil end
+  local bw, bh = b.MaxX - b.MinX, b.MaxY - b.MinY
+  local reach = math.max(in_mm and 6 or 0.25, 2 * math.max(bw, bh))
+  local best, bscore = nil, math.huge
+  for i, c in ipairs(boxes) do
+    local gx = math.max(0, c.minx - b.MaxX, b.MinX - c.maxx)
+    local gy = math.max(0, c.miny - b.MaxY, b.MinY - c.maxy)
+    local gap = math.max(gx, gy)
+    if gx == 0 and gy == 0 then              -- Rahmen liegt im Teil: Abstand zur naechsten Kante des Teils
+      gap = math.min(b.MinX - c.minx, c.maxx - b.MaxX, b.MinY - c.miny, c.maxy - b.MaxY)
+      if gap < 0 then gap = 0 end
+    end
+    if gap <= reach and c.sheet == sheet then
+      -- klar ueber/unter dem Teil -> Breite, klar daneben -> Hoehe; liegt der Rahmen am Teil an oder
+      -- darin, entscheidet seine Form (kleine Masse: Pfeile/Zahl liegen in Messrichtung)
+      local hz
+      if math.max(gx, gy) < (in_mm and 1.0 or 0.04) then hz = bw >= bh
+      else hz = gy > gx end
+      -- nur kleine Teile: Breite bzw. Hoehe hoechstens 4 x Rahmengroesse (kein ganzes Bauteil)
+      local ext = hz and (c.maxx - c.minx) or (c.maxy - c.miny)
+      if not used[i .. (hz and "h" or "v")] and ext <= 4 * math.max(bw, bh) then
+        local size = math.max(c.maxx - c.minx, c.maxy - c.miny)
+        local sc = gap + 0.05 * size
+        if sc < bscore then best, bscore = { c = c, i = i, hz = hz }, sc end
+      end
+    end
+  end
+  if not best then return nil end
+  local c = best.c
+  used[best.i .. (best.hz and "h" or "v")] = true
+  -- Masslinie auf Hoehe des Rahmens; liegt sie neben dem Teil, Hilfslinien bis zur naechsten Kante,
+  -- liegt sie quer im Bereich des Teils, ohne Hilfslinien (Mass direkt am Teil)
+  if best.hz then
+    local y = (b.MinY + b.MaxY) / 2
+    local ey = (y > c.maxy and c.maxy) or (y < c.miny and c.miny) or y
+    return { c.minx, y, c.maxx, y, p1 = { c.minx, ey }, p2 = { c.maxx, ey }, star = true }
+  end
+  local x = (b.MinX + b.MaxX) / 2
+  local ex = (x > c.maxx and c.maxx) or (x < c.minx and c.minx) or x
+  return { x, c.miny, x, c.maxy, p1 = { ex, c.miny }, p2 = { ex, c.maxy }, star = true }
+end
+
 local function CollectContours(job, selected_only, dim_layer, layer_filter)
   layer_colors = {}
   vdims = {}
-  vdim_ok, vdim_unsure = 0, 0
+  vdim_ok, vdim_unsure, vdim_subst = 0, 0, 0
   local contours, dim_list = {}, {}
   local info = { names = {}, found = false, hidden = false }
   local dim_name = NormName(dim_layer)
@@ -1265,6 +1403,10 @@ local function CollectContours(job, selected_only, dim_layer, layer_filter)
   local open, known_k = {}, nil
   for _, vd in ipairs(vdims) do
     local l, k = VectricDimLine(job, vd.obj, job.InMM, nil)
+    if l then
+      local okp, why = DimPlausible(vd.obj, l, job.InMM)
+      if not okp then DiagDim(vd, l, "1 VERWORFEN (" .. why .. ")"); l, k = nil, nil end
+    end
     if k and not known_k then known_k = k end
     if l then DiagDim(vd, l, "1") end
     if l then
@@ -1276,8 +1418,13 @@ local function CollectContours(job, selected_only, dim_layer, layer_filter)
     end
   end
   -- 2. Durchgang: schmale Masse mit der Zahl in Messrichtung (brauchen k)
+  local bad = {}
   for _, vd in ipairs(open) do
     local l = known_k and VectricDimLine(job, vd.obj, job.InMM, known_k) or nil
+    if l then
+      local okp, why = DimPlausible(vd.obj, l, job.InMM)
+      if not okp then DiagDim(vd, l, "2 VERWORFEN (" .. why .. ")"); l = nil end
+    end
     DiagDim(vd, l, "2")
     if l then
       l.sheet = vd.sheet
@@ -1285,6 +1432,43 @@ local function CollectContours(job, selected_only, dim_layer, layer_filter)
       vdim_ok = vdim_ok + 1
     else
       vdim_unsure = vdim_unsure + 1
+      bad[#bad + 1] = vd
+    end
+  end
+  -- Nicht lesbare Vectric-Masse durch ein Mass aus der Geometrie ersetzen (mit * markiert), wenn eingeschaltet
+  if #bad > 0 and subst_on then
+    local boxes = {}
+    for _, c in ipairs(contours) do
+      if c.contour.IsClosed then
+        local okp, p = pcall(ContourToPath, c.contour, job.InMM and 0.2 or 0.008)
+        if okp and p and p.maxx > p.minx and p.maxy > p.miny then
+          -- Gruppen (meist Schrift in Kurven) nicht als Ersatz verwenden
+          if not c.in_group then
+            boxes[#boxes + 1] = { minx = p.minx, miny = p.miny, maxx = p.maxx, maxy = p.maxy, sheet = c.sheet }
+          end
+        end
+      end
+    end
+    -- Teile, deren Breite/Hoehe schon ein Vectric-Mass zeigt, nicht noch einmal ersetzen
+    local used, e = {}, job.InMM and 0.05 or 0.002
+    for i, bx in ipairs(boxes) do
+      for _, l in ipairs(dim_lines) do
+        if l.p1 and not l.radius and not l.angle then
+          local a1, a2 = math.min(l[1], l[3]), math.max(l[1], l[3])
+          local b1, b2 = math.min(l[2], l[4]), math.max(l[2], l[4])
+          if math.abs(l[2] - l[4]) < 1e-6 and math.abs(a1 - bx.minx) < e and math.abs(a2 - bx.maxx) < e then used[i .. "h"] = true end
+          if math.abs(l[1] - l[3]) < 1e-6 and math.abs(b1 - bx.miny) < e and math.abs(b2 - bx.maxy) < e then used[i .. "v"] = true end
+        end
+      end
+    end
+    for _, vd in ipairs(bad) do
+      local l = SubstDim(vd.obj, boxes, used, job.InMM, vd.sheet)
+      if l then
+        l.sheet = vd.sheet
+        dim_lines[#dim_lines + 1] = l
+        vdim_subst = vdim_subst + 1
+        DiagDim(vd, l, "ERSATZ *")
+      end
     end
   end
   return contours, dim_lines, info
@@ -1859,6 +2043,8 @@ local function SaveWindowState(reg, dialog)
   reg:SetString("ZoomLevel", dialog:GetDropDownListValue("ZoomLevel") or "Auto")
   -- zugeklappte Bereiche des Dialogs (auch bei Abbrechen merken)
   pcall(function() reg:SetString("Collapsed", dialog:GetTextField("Collapsed") or "") end)
+  -- Ansicht Einfach (1) / Erweitert (2)
+  pcall(function() reg:SetInt("UiMode", dialog:GetRadioIndex("UiMode")) end)
 end
 
 -- ------------------------------------------------------------------
@@ -2042,11 +2228,13 @@ function main(script_path)
   dialog:AddTextField("LayerList", table.concat(layer_items, "|"))
   dialog:AddTextField("LayerSel", reg:GetString("LayerSel", ""))
   dialog:AddTextField("LayerStyle", reg:GetString("LayerStyle", ""))
-  dialog:AddTextField("Collapsed", reg:GetString("Collapsed", ""))     -- zugeklappte Bereiche, z. B. "labels,page"   -- "Name=Art:Staerke|..." je Layer
+  dialog:AddTextField("Collapsed", reg:GetString("Collapsed", ""))
+  dialog:AddRadioGroup("UiMode", reg:GetInt("UiMode", 1))             -- Ansicht: 1 Einfach, 2 Erweitert     -- zugeklappte Bereiche, z. B. "labels,page"   -- "Name=Art:Staerke|..." je Layer
   dialog:AddRadioGroup("SheetMode", reg:GetInt("SheetMode", 1))
   dialog:AddCheckBox("DrawBorder", reg:GetBool("DrawBorder", false))
   dialog:AddCheckBox("DimAuto", reg:GetBool("DimAuto", false))   -- Grundwert: nur Vectric-Bemassung (Auto aus)
   dialog:AddCheckBox("VDimOff", reg:GetBool("VDimOff", false))
+  dialog:AddCheckBox("DimSubst", reg:GetBool("DimSubst", false))   -- nicht lesbare Vectric-Masse ersetzen (*)
   -- Haken "Bemassung" (an = Vectric-/Autobemassung ins PDF); frueher umgekehrt "Bemassung ausblenden" (DimHide),
   -- davor Auto aus + Vectric aus
   local old_hide = reg:GetBool("DimHide", (not reg:GetBool("DimAuto", false)) and reg:GetBool("VDimOff", false))
@@ -2180,6 +2368,7 @@ function main(script_path)
   if row_ref ~= 2 and row_ref ~= 3 then row_ref = 1 end
   local dim_auto    = dialog:GetCheckBox("DimAuto")
   vdims_off         = dialog:GetCheckBox("VDimOff")          -- Vectric-Bemassungen nicht ins PDF
+  subst_on          = dialog:GetCheckBox("DimSubst")         -- nicht lesbare Vectric-Masse ersetzen (*)
   local dim_on      = dialog:GetCheckBox("DimOn")            -- Vectric-/Autobemassung an
   local dim_hide    = not dim_on                             -- aus: keine Vectric-/Autobemassung ins PDF
   local dim_layer   = ""                   -- individuelle Bemassung ausgebaut (Branch individ_bem)
@@ -2235,6 +2424,7 @@ function main(script_path)
   reg:SetInt("RowRef", row_ref)
   reg:SetBool("DimAuto", dim_auto)
   reg:SetBool("VDimOff", vdims_off)
+  reg:SetBool("DimSubst", subst_on)
   reg:SetBool("DimOn", dim_on)
   if dim_hide then                  -- ausgeblendet: Regler-Stellung bleibt gemerkt, gedruckt wird nichts
     dim_auto, vdims_off = false, true       -- Reihenbemassung bleibt davon unabhaengig
@@ -3450,7 +3640,7 @@ function main(script_path)
             ExtLine(l[3], l[4], nx, ny)
           end
         end
-        d:alignedDim(tx(l[1]), ty(l[2]), tx(l[3]), ty(l[4]), (fmt(len)))
+        d:alignedDim(tx(l[1]), ty(l[2]), tx(l[3]), ty(l[4]), fmt(len) .. (l.star and "*" or ""))
       end
     end
 
@@ -3477,6 +3667,13 @@ function main(script_path)
                    T("Ma\195\159e in ", "Dimensions in ") .. unit .. sep ..
                    os.date(T("%d.%m.%Y", "%Y-%m-%d"))
       d:text(margin, margin, foot, tfs * 0.8, false, "left")
+    end
+    local has_star = false
+    for _, l in ipairs(dim_lines) do if l.star then has_star = true end end
+    if has_star then                         -- Erklaerung zum Stern
+      d:text(page_w - margin, margin, T("* automatisch erg\195\164nzt (Vectric-Ma\195\159 nicht lesbar)",
+                                         "* added automatically (Vectric dimension not readable)"),
+             tfs * 0.8, false, "right")
     end
     d:add("Q")
 
@@ -3585,7 +3782,18 @@ function main(script_path)
   local pv_dir = nil
   if preview then                           -- Vorschau: temporaere Datei, nichts fragen
     pv_dir = os.getenv("TEMP") or os.getenv("TMP") or script_path
-    fd.PathName = pv_dir .. "\\Vektor_PDF_Vorschau.pdf"
+    -- jedes Mal ein neuer Dateiname: PDF-Programme (z. B. Edge, Acrobat) zeigen sonst beim erneuten Oeffnen
+    -- derselben Datei nur das schon offene Fenster mit dem alten Inhalt.
+    -- Alte Vorschauen loeschen (klappt nicht, solange das PDF-Programm sie offen hat -- dann beim naechsten Mal)
+    local old = reg:GetString("PreviewFiles", "")
+    local keep = {}
+    for f in (old .. "|"):gmatch("([^|]*)|") do
+      if f ~= "" and not os.remove(f) then keep[#keep + 1] = f end
+    end
+    fd.PathName = pv_dir .. "\\Vektor_PDF_Vorschau_" .. os.date("%H%M%S") .. ".pdf"
+    keep[#keep + 1] = fd.PathName
+    while #keep > 20 do table.remove(keep, 1) end
+    reg:SetString("PreviewFiles", table.concat(keep, "|"))
   elseif pdf_path == "" then                -- kein Pfad eingetragen: wie bisher fragen
     fd = FileDialog()
     if not fd:FileSave("pdf", T("Zeichnung.pdf", "Drawing.pdf"), T("PDF Dateien", "PDF files") .. " (*.pdf)|*.pdf|") then
@@ -3595,7 +3803,7 @@ function main(script_path)
   local ok, err = WritePdf(fd.PathName, pages)
   if preview and not ok then                -- alte Vorschau noch im PDF-Programm offen (gesperrt): anderer Name
     for n = 2, 9 do
-      fd.PathName = pv_dir .. "\\Vektor_PDF_Vorschau_" .. n .. ".pdf"
+      fd.PathName = pv_dir .. "\\Vektor_PDF_Vorschau_" .. os.date("%H%M%S") .. "_" .. n .. ".pdf"
       ok, err = WritePdf(fd.PathName, pages)
       if ok then break end
     end
@@ -3686,10 +3894,21 @@ function main(script_path)
                                           " vectors in groups - not dimensioned, see auto settings \"Groups\")")
     end
   end
-  if vdim_unsure > 0 then
-    msg = msg .. "\n\n" .. vdim_unsure ..
-          T(" Vectric-Bemassung(en) nicht sicher erkannt (z. B. schraeg) - fehlen im PDF.",
-            " Vectric dimension(s) not recognised reliably (e.g. aligned) - missing in the PDF.")
+  if vdim_subst > 0 then
+    msg = msg .. "\n\n" .. vdim_subst ..
+          T(" Vectric-Bemassung(en) nicht lesbar - durch ein Mass aus der Geometrie ersetzt (im PDF mit * markiert). " ..
+            "Bitte kontrollieren.",
+            " Vectric dimension(s) not readable - replaced by a dimension from the geometry (marked * in the PDF). " ..
+            "Please check.")
+  end
+  if vdim_unsure - vdim_subst > 0 then
+    msg = msg .. "\n\n" .. (vdim_unsure - vdim_subst) ..
+          T(" Vectric-Bemassung(en) nicht sicher erkannt - fehlen im PDF (z. B. sehr kleine Masse, " ..
+            "bei denen die Zahl groesser ist als das Mass). Tipp: Masse weiter auseinander setzen oder " ..
+            "Autobemassung verwenden.",
+            " Vectric dimension(s) not recognised reliably - missing in the PDF (e.g. very small dimensions " ..
+            "where the value is larger than the dimension). Tip: place dimensions further apart or " ..
+            "use auto dimensions.")
   end
   if vec_color == 6 and layer_color_ok == 0 then
     msg = msg .. T("\n\nHinweis: Layerfarben konnten nicht gelesen werden - Linien schwarz gedruckt.",

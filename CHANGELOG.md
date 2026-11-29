@@ -6,11 +6,43 @@ Neueste Version steht oben.
 ## [Unveröffentlicht]
 
 ### Neu (Branch display_minimization)
+- **Ersatz für nicht lesbare Vectric-Maße (mit \*)** – Schalter „Nicht lesbare Vectric-Maße ersetzen (\*)“ im Bereich
+  Bemaßung (Ansicht *Erweitert*), **standardmäßig aus**, weil es bei Schrägmaßen oft danebenliegt. Kann ein Vectric-Maß nicht sicher erkannt werden, misst das
+  Gadget stattdessen den nächsten kleinen geschlossenen Vektor beim Maß (z. B. einen Schlitz) – Breite, wenn das Maß
+  darüber oder darunter steht, Höhe, wenn es daneben steht. Teile, die schon ein Vectric-Maß haben, werden übersprungen.
+  Das Ersatzmaß bekommt einen Stern (z. B. „1\*“), unten rechts auf dem Blatt steht „\* automatisch ergänzt
+  (Vectric-Maß nicht lesbar)“; die Abschlussmeldung bittet, es zu kontrollieren.
+  Liegt das Maß direkt am Teil oder darin, entscheidet die Form des Maßrahmens über die Richtung, und das Ersatzmaß
+  wird ohne Hilfslinien direkt am Teil gezeichnet.
+- **Unsichere Vectric-Maße werden weggelassen statt falsch gezeichnet:** Jedes erkannte Maß wird geprüft – liegen
+  die Messpunkte weit vom Maß entfernt oder beide mitten im Maßrahmen (die Hilfslinien liefen durch die Zahl), wird
+  es nicht gezeichnet. Das betrifft vor allem sehr kleine Maße, bei denen die Zahl größer ist als das Maß (z. B. 1,02
+  an einem Schlitz). Die Abschlussmeldung nennt die Anzahl und gibt einen Tipp; die Diagnose markiert sie mit „VERWORFEN“.
+  Zusätzlich verworfen: Messpunkte, die quer zur Messrichtung weit auseinander liegen (z. B. 2,08 statt 1,03) oder
+  nicht auf derselben Seite des Maßes liegen (z. B. 9,62 statt eines kleinen Schrägmaßes 0,62).
+  Ersatzmaße nur von kleinen, nicht gruppierten Teilen (keine Schrift in Kurven, kein ganzes Bauteil).
+  Die Regel „Messpunkt genau auf der Rahmenkante“ (13er-Maß) greift nur noch bei wirklich exakter Lage – vorher wurde
+  ein 1,02 mit Pfeilen außen fälschlich als 4 erkannt.
+- **Genauere Vectric-Maße:** Bei Maßen mit kurzen Hilfslinien wurde bis zur Rahmenkante gemessen, die durch die
+  Strichstärke etwas breiter ist (z. B. 161,6 statt 161,49). Jetzt wird bis zum Fangpunkt am Teil gemessen, wenn er
+  höchstens 0,3 mm neben der Rahmenkante liegt.
+- **Behoben: kurzes Vectric-Maß mit der Zahl über dem Ende** (z. B. senkrecht „13.0“, Zahl oben in Messrichtung,
+  Pfeile innen) wurde falsch erkannt (4 statt 13). Neue Regel: Liegt ein Messpunkt genau auf der Rahmenkante und
+  der andere im Rahmen, ist das die Strecke; der Rest des Rahmens ist nur die Zahl.
+- **Behoben: Vorschau zeigte nach einer Änderung den alten Stand.** Manche PDF-Programme (z. B. Edge, Acrobat)
+  holen beim erneuten Öffnen derselben Datei nur das schon offene Fenster nach vorne, ohne neu zu laden. Jede Vorschau
+  bekommt jetzt einen eigenen Namen (`Vektor_PDF_Vorschau_<Uhrzeit>.pdf` im Temp-Ordner); alte Vorschauen werden beim
+  nächsten Mal gelöscht, sobald das PDF-Programm sie freigibt.
 - **Bereiche auf- und zuklappen:** Ein Klick auf die farbige Überschrift eines Bereichs (Linien, Welche Vektoren,
   Bemaßung, Beschriftung, Seite, Datei) klappt ihn zu oder auf. Zugeklappt zeigt der Bereich eine Zeile mit den
   wichtigsten Einstellungen, z. B. „Auf A4 einpassen · A4 · Querformat · Rand 10 mm“; ein Klick auf diese Zeile
   öffnet ihn wieder. Welche Bereiche zu sind, wird gemerkt (auch bei Abbrechen).
   Oben rechts unter der Kopfzeile klappen **„Alle zu“** und **„Alle auf“** alle Bereiche auf einmal zu bzw. auf.
+- **Ansicht „Einfach“ / „Erweitert“** (oben links unter der Kopfzeile): *Einfach* zeigt nur die wichtigsten
+  Einstellungen – Linienstärke, welche Vektoren, Bemaßung an/aus mit Regler, Farbe und Schriftgröße der Maße, Titel,
+  Maßstab/Datum, Seite und Datei. Ausgeblendete Einstellungen gelten weiter. Ist eine davon gerade aktiv (z. B.
+  Reihenbemaßung an, Linienarten gesetzt, gewählte Layer, alle Seiten, Notiz, Letter, Materialumriss), bleibt sie
+  auch in *Einfach* sichtbar. *Erweitert* zeigt alles wie bisher. Die Wahl wird gemerkt; Grundeinstellung ist *Einfach*.
 
 ### Neu (Branch LineTypes)
 - **Knopf „Standard“** (Bereich „Bemaßung“, rechts oben): stellt die Bemaßung auf die Grundeinstellung einer
