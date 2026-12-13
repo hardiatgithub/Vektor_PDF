@@ -1317,10 +1317,130 @@ local function SubstDim(obj, boxes, used, in_mm, sheet)
   return { x, c.miny, x, c.maxy, p1 = { ex, c.miny }, p2 = { ex, c.maxy }, star = true }
 end
 
+-- ------------------------------------------------------------------
+-- Vectric-Bemassung direkt aus VCarve lesen (ab VCarve 13: CastCadObjectToCadDimension).
+-- Liefert dieselbe Masslinien-Tabelle wie VectricDimLine, aber exakt (Messpunkte, Lage, Wert,
+-- eigener Text). nil = nicht lesbar (dann bleibt die Erkennung aus der Zeichnung wie in 12.5).
+-- ------------------------------------------------------------------
+local DIM_API = type(CastCadObjectToCadDimension) == "function"
+local vdim_api = 0                  -- davon direkt aus VCarve gelesen
+local vdim_leader = 0               -- Hinweislinien (werden nicht gezeichnet)
+
+local function DimFromApi(obj)
+  if not DIM_API then return nil end
+  local ok, d = pcall(CastCadObjectToCadDimension, obj)
+  if not ok or not d then return nil end
+  local okt, typ = pcall(function() return d.Type end)
+  if not okt or typ == nil then return nil end
+  local function P(i)
+    local okp, q = pcall(function() return d:GetPoint(i) end)
+    if okp and q then return { q.x, q.y } end
+    return nil
+  end
+  local val = 0
+  pcall(function() val = d.Value or 0 end)
+  local text, num = nil, nil
+  pcall(function()
+    if d.UsesCustomText then text = d.Text
+    else num = tostring(d.Text or ""):match("%-?%d+[%.,]?%d*") end   -- Zahl genau wie in VCarve (alle Stellen)
+  end)
+  local S, V, E, A, L, O = P(0), P(1), P(2), P(3), P(4), P(5)
+  local function dist(p, q) return math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) end
+
+  if typ == 0 or typ == 1 or typ == 2 then           -- Laenge (schraeg), horizontal, vertikal
+    if not (S and E and L) then return nil end
+    local l
+    if typ == 1 then
+      l = { S[1], L[2], E[1], L[2] }
+    elseif typ == 2 then
+      l = { L[1], S[2], L[1], E[2] }
+    else
+      local len = dist(S, E)
+      if len < 1e-9 then return nil end
+      local nx, ny = -(E[2] - S[2]) / len, (E[1] - S[1]) / len
+      local o = (L[1] - S[1]) * nx + (L[2] - S[2]) * ny  -- Abstand der Masslinie (Zahl liegt auf ihr)
+      l = { S[1] + o * nx, S[2] + o * ny, E[1] + o * nx, E[2] + o * ny }
+    end
+    if math.abs(l[1] - l[3]) < 1e-9 and math.abs(l[2] - l[4]) < 1e-9 then return nil end
+    l.p1, l.p2, l.text, l.num, l.api = { S[1], S[2] }, { E[1], E[2] }, text, num, true
+    return l
+  end
+
+  if typ == 3 or typ == 4 then                       -- Durchmesser, Radius
+    local diam = (typ == 3)
+    local cx, cy, r, px, py
+    if diam and S and E then
+      cx, cy, r, px, py = (S[1] + E[1]) / 2, (S[2] + E[2]) / 2, dist(S, E) / 2, E[1], E[2]
+    else
+      r = diam and val / 2 or val
+      local on = O or A
+      if not (on and L and r and r > 0) then return nil end
+      local dl = dist(on, L)
+      local ux, uy = 1, 0
+      if dl > 1e-9 then ux, uy = (L[1] - on[1]) / dl, (L[2] - on[2]) / dl end
+      -- Mittelpunkt liegt auf der Linie Bogenpunkt - Zahl: innen (Linie vom Mittelpunkt, steckt im Rahmen
+      -- des Masses) oder gegenueber (Zahl aussen)
+      local c1 = { on[1] + r * ux, on[2] + r * uy }
+      local c2 = { on[1] - r * ux, on[2] - r * uy }
+      local c = c2
+      local okb, box = pcall(function() return obj:GetBoundingBox() end)
+      if okb and box then
+        local t = 0.01 * r + 0.5
+        if c1[1] > box.MinX - t and c1[1] < box.MaxX + t and c1[2] > box.MinY - t and c1[2] < box.MaxY + t then c = c1 end
+      end
+      cx, cy, px, py = c[1], c[2], on[1], on[2]
+    end
+    local inside = false
+    local okb, box = pcall(function() return obj:GetBoundingBox() end)
+    if okb and box then
+      local t = 0.01 * r + 0.5
+      inside = cx > box.MinX - t and cx < box.MaxX + t and cy > box.MinY - t and cy < box.MaxY + t
+    end
+    return { cx, cy, px, py, radius = true, inside = inside, diam = diam,
+             cx = cx, cy = cy, r = r, px = px, py = py, text = text, num = num, api = true }
+  end
+
+  if typ == 5 then                                   -- Winkel
+    if not (S and V and E) then return nil end
+    local tp = 2 * math.pi
+    local as, ae = atan2(S[2] - V[2], S[1] - V[1]), atan2(E[2] - V[2], E[1] - V[1])
+    local vr = A and dist(V, A) or 0.4 * math.min(dist(V, S), dist(V, E))
+    local lab = L and atan2(L[2] - V[2], L[1] - V[1]) or nil
+    local want = math.abs(val) * math.pi / 180
+    local function inside(a0, sw, a)
+      if not a then return true end
+      if sw >= 0 then return ((a - a0) % tp) <= sw + 1e-6 end
+      return ((a0 - a) % tp) <= -sw + 1e-6
+    end
+    local sw1 = ae - as
+    while sw1 > math.pi do sw1 = sw1 - tp end
+    while sw1 <= -math.pi do sw1 = sw1 + tp end
+    local sw2 = (sw1 >= 0) and (sw1 - tp) or (sw1 + tp)
+    local cands = { { as, sw1, false }, { as, sw2, false }, { as + math.pi, sw1, true }, { as + math.pi, sw2, true } }
+    local pick = nil
+    for _, c in ipairs(cands) do                     -- Bogen durch die Zahl, Winkel passt zum Wert
+      if inside(c[1], c[2], lab) and (want <= 0 or math.abs(math.abs(c[2]) - want) < 0.01) then pick = c; break end
+    end
+    if not pick then
+      for _, c in ipairs(cands) do if inside(c[1], c[2], lab) then pick = c; break end end
+    end
+    pick = pick or cands[1]
+    local a0, sw = pick[1], pick[2]
+    if sw < 0 then a0, sw = a0 + sw, -sw end         -- immer gegen den Uhrzeigersinn
+    local la = pick[3] and vr * 1.15 or math.max(dist(V, S), dist(V, E))
+    return { V[1] + la * math.cos(a0), V[2] + la * math.sin(a0),
+             V[1] + la * math.cos(a0 + sw), V[2] + la * math.sin(a0 + sw),
+             angle = true, vx = V[1], vy = V[2], vsa = a0, vsw = sw, vr = vr, text = text, num = num, api = true }
+  end
+
+  if typ == 6 then vdim_leader = vdim_leader + 1; return false end   -- Hinweislinie: bewusst weglassen
+  return nil
+end
+
 local function CollectContours(job, selected_only, dim_layer, layer_filter)
   layer_colors = {}
   vdims = {}
-  vdim_ok, vdim_unsure, vdim_subst = 0, 0, 0
+  vdim_ok, vdim_unsure, vdim_subst, vdim_api, vdim_leader = 0, 0, 0, 0, 0
   local contours, dim_list = {}, {}
   local info = { names = {}, found = false, hidden = false }
   local dim_name = NormName(dim_layer)
@@ -1400,6 +1520,21 @@ local function CollectContours(job, selected_only, dim_layer, layer_filter)
   -- Vectric-Bemassungen der gedruckten Layer bzw. der Auswahl als Masslinien
   -- 1. Durchgang: eindeutige Masse; dabei den Pfeil-Ueberstand k schmaler Masse lernen
   if vdims_off then vdims = {} end   -- Vectric-Bemassungen bewusst weglassen
+  -- Ab VCarve 13: Masse direkt aus VCarve lesen; nur was so nicht geht, laeuft durch die Erkennung (12.5-Weg)
+  if DIM_API then
+    local rest = {}
+    for _, vd in ipairs(vdims) do
+      local okd, l = pcall(DimFromApi, vd.obj)
+      if okd and l then
+        l.sheet = vd.sheet
+        dim_lines[#dim_lines + 1] = l
+        vdim_ok, vdim_api = vdim_ok + 1, vdim_api + 1
+      elseif not (okd and l == false) then
+        rest[#rest + 1] = vd
+      end
+    end
+    vdims = rest
+  end
   local open, known_k = {}, nil
   for _, vd in ipairs(vdims) do
     local l, k = VectricDimLine(job, vd.obj, job.InMM, nil)
@@ -2045,8 +2180,6 @@ local function SaveWindowState(reg, dialog)
   if zv == "Auto" or zv:match("^%d+%%$") then reg:SetString("ZoomLevel", zv) end
   -- zugeklappte Bereiche des Dialogs (auch bei Abbrechen merken)
   pcall(function() reg:SetString("Collapsed", dialog:GetTextField("Collapsed") or "") end)
-  -- Ansicht Einfach (1) / Erweitert (2)
-  pcall(function() reg:SetInt("UiMode", dialog:GetRadioIndex("UiMode")) end)
 end
 
 -- ------------------------------------------------------------------
@@ -2246,7 +2379,7 @@ function main(script_path)
   dialog:AddTextField("LayerSel", reg:GetString("LayerSel", ""))
   dialog:AddTextField("LayerStyle", reg:GetString("LayerStyle", ""))
   dialog:AddTextField("Collapsed", reg:GetString("Collapsed", ""))
-  dialog:AddRadioGroup("UiMode", reg:GetInt("UiMode", 1))             -- Ansicht: 1 Einfach, 2 Erweitert     -- zugeklappte Bereiche, z. B. "labels,page"   -- "Name=Art:Staerke|..." je Layer
+  -- zugeklappte Bereiche, z. B. "labels,page"   -- "Name=Art:Staerke|..." je Layer
   dialog:AddRadioGroup("SheetMode", reg:GetInt("SheetMode", 1))
   dialog:AddCheckBox("DrawBorder", reg:GetBool("DrawBorder", false))
   dialog:AddCheckBox("DimAuto", reg:GetBool("DimAuto", false))   -- Grundwert: nur Vectric-Bemassung (Auto aus)
@@ -2509,6 +2642,14 @@ function main(script_path)
       return (s:gsub("%.", ","))
     end
     return string.format('%.3f"', v)
+  end
+  -- Zahl aus der Vectric-Bemassung so uebernehmen, wie VCarve sie zeigt (alle Nachkommastellen);
+  -- nur das Dezimalzeichen nach der Sprache, bei Zoll mit "
+  local function vnum(s)
+    s = s:gsub(",", ".")
+    if lang ~= 2 then s = s:gsub("%.", ",") end
+    if not in_mm then s = s .. '"' end
+    return s
   end
   local function fmtAng(deg)                           -- Winkel mit Gradzeichen
     local s = string.format("%.1f", deg):gsub("%.0$", "")
@@ -3630,7 +3771,8 @@ function main(script_path)
     end
     for _, l in ipairs(dim_lines) do
       if l.radius then
-        local lab = l.diam and ("\195\152 " .. fmt(2 * l.r)) or ("R " .. fmt(l.r))
+        local lab = l.text or (l.diam and ("\195\152 " .. (l.num and vnum(l.num) or fmt(2 * l.r)))
+                                       or ("R " .. (l.num and vnum(l.num) or fmt(l.r))))
         if l.inside then
           d:radiusInside(tx(l.cx), ty(l.cy), tx(l.px), ty(l.py), lab)
         else
@@ -3639,7 +3781,8 @@ function main(script_path)
         end
       elseif l.angle and l.vsw then          -- Vectric-Winkelmass: Bogen wie in VCarve
         d:angleDim(tx(l.vx), ty(l.vy), tx(l[1]), ty(l[2]), tx(l[3]), ty(l[4]),
-                   fmtAng(l.vsw * 180 / math.pi), { a1 = l.vsa, sweep = l.vsw, r = l.vr * scale })
+                   l.text or (l.num and (vnum(l.num):gsub('"$', "") .. "\194\176")) or fmtAng(l.vsw * 180 / math.pi),
+                   { a1 = l.vsa, sweep = l.vsw, r = l.vr * scale })
       elseif l.angle then
         local a1 = atan2(l[2] - l.vy, l[1] - l.vx)
         local sw = atan2(l[4] - l.vy, l[3] - l.vx) - a1
@@ -3659,7 +3802,7 @@ function main(script_path)
             ExtLine(l[3], l[4], nx, ny)
           end
         end
-        d:alignedDim(tx(l[1]), ty(l[2]), tx(l[3]), ty(l[4]), fmt(len) .. (l.star and "*" or ""))
+        d:alignedDim(tx(l[1]), ty(l[2]), tx(l[3]), ty(l[4]), l.text or (l.num and vnum(l.num)) or (fmt(len) .. (l.star and "*" or "")))
       end
     end
 
@@ -3912,6 +4055,15 @@ function main(script_path)
       msg = msg .. "\n(" .. n_group .. T(" Vektoren in Gruppen - ohne Masse, siehe Auto-Einstellungen \"Gruppen\")",
                                           " vectors in groups - not dimensioned, see auto settings \"Groups\")")
     end
+  end
+  if vdim_leader > 0 then
+    msg = msg .. "\n" .. vdim_leader .. T(" Hinweislinie(n) aus Vectric nicht uebernommen.", " Vectric leader(s) not included.")
+  end
+  if not DIM_API and (vdim_ok + vdim_unsure) > 0 then
+    msg = msg .. "\n\n" .. T("Hinweis: In dieser VCarve-Version werden Vectric-Bemassungen aus der Zeichnung erkannt " ..
+            "(nicht immer sicher). Ab VCarve 13 werden sie exakt uebernommen.",
+            "Note: in this VCarve version Vectric dimensions are recognised from the drawing " ..
+            "(not always reliable). From VCarve 13 on they are taken over exactly.")
   end
   if vdim_subst > 0 then
     msg = msg .. "\n\n" .. vdim_subst ..

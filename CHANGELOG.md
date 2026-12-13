@@ -5,6 +5,16 @@ Neueste Version steht oben.
 
 ## [Unveröffentlicht]
 
+### Neu (VCarve V13)
+- **Vectric-Bemaßungen werden exakt übernommen:** Ab VCarve 13 liest das Gadget die Maße direkt aus VCarve
+  (Messpunkte, Lage der Maßlinie, Zahl mit allen Nachkommastellen wie in VCarve, eigener Text) statt sie aus der Zeichnung zu erkennen – auch Schräg-,
+  Winkel-, Radius- und Durchmessermaße. Hinweislinien werden nicht übernommen. Unter VCarve 12.5 läuft die bisherige
+  Erkennung weiter; die Abschlussmeldung weist darauf hin.
+
+### Geändert
+- **Ansicht „Einfach / Erweitert“ entfernt:** Der Dialog zeigt immer alle Einstellungen; zum Aufräumen gibt es
+  „Alle zu“ / „Alle auf“ und das Zuklappen der einzelnen Bereiche.
+
 ### Behoben (VCarve V13)
 - **Zoom-Auswahl war in V13 leer:** V13 verwirft die Einträge, die im HTML stehen. Die Stufen (Auto, 100–250 %)
   kommen jetzt aus dem Gadget, der zuletzt gewählte Zoom wird beim Öffnen wieder ausgewählt. In 12.5 unverändert.

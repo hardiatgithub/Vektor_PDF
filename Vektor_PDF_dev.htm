@@ -170,11 +170,6 @@
   <input class="ver" type="text" id="Version" readonly tabindex="-1">
 </h2>
 <div class="secbar">
-  <span class="uimode" title="Einfach: nur die wichtigsten Einstellungen – ausgeblendete gelten weiter" data-title-en="Simple: only the main settings – hidden ones still apply">
-    <span class="t" data-en="View:">Ansicht:</span>
-    <label><input type="radio" name="UiMode" value="1" onclick="syncAll()"> <span class="t" data-en="Simple">Einfach</span></label>
-    <label><input type="radio" name="UiMode" value="2" onclick="syncAll()"> <span class="t" data-en="Advanced">Erweitert</span></label>
-  </span>
   <a href="#" class="secall" onclick="setAllSecs(true); return false;" title="Alle Bereiche zuklappen – nur die Zusammenfassungen zeigen" data-title-en="Collapse all sections – show the summaries only">&#9658; <span class="t" data-en="Collapse all">Alle zu</span></a>
   &nbsp;&nbsp;<a href="#" class="secall" onclick="setAllSecs(false); return false;" title="Alle Bereiche aufklappen" data-title-en="Expand all sections">&#9660; <span class="t" data-en="Expand all">Alle auf</span></a>
 </div>
@@ -839,7 +834,7 @@ function syncMode() {
     var all = document.getElementsByTagName("*");
     for (var i = 0; i < all.length; i++) if (all[i].getAttribute && all[i].getAttribute("data-adv")) advEls.push(all[i]);
   }
-  var simple = radioVal("UiMode") != "2", changed = false;
+  var simple = false, changed = false;    // Ansicht "Einfach" entfernt – immer alles zeigen
   for (var j = 0; j < advEls.length; j++) {
     var el = advEls[j], d = (simple && !advKeep(el.getAttribute("data-adv"))) ? "none" : "";
     if (el.style.display != d) { el.style.display = d; changed = true; }
