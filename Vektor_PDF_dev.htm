@@ -5,7 +5,8 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <title>PDF Export</title>
 <style>
-  html, body { overflow: auto; }
+  /* nur das Fenster (html) scrollt – body nicht, sonst wirkt die feste Knopfleiste (sticky) nicht */
+  html { overflow: auto; } body { overflow: visible; }
   /* Skaliert wird nur die Grundschrift (siehe applyZoom): alle Schriftgroessen
      und Feldbreiten sind in em davon abgeleitet, Breiten zusaetzlich in %
      begrenzt. So wird der Text groesser, das Layout bleibt aber so breit wie
@@ -34,6 +35,10 @@
   input.txt { width: 90%; }
   .hint { color: #666; font-size: 0.92em; }
   .buttons { text-align: right; margin-top: 10px; }
+  /* Knopfleiste fest am unteren Fensterrand, auch wenn der Inhalt gescrollt wird (position: fixed kann auch die IE-Ansicht) */
+  .buttons { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; background: #f0f0f0;
+             padding: 6px 12px 6px 12px; border-top: 1px solid #d4d4d4; overflow: hidden; }
+  body { padding-bottom: 3em; }          /* Platz fuer die feste Knopfleiste, damit der letzte Bereich nicht darunter liegt */
   .FormButton { width: 6.7em; margin-left: 6px; }
   input.off { background: #e4e4e4; color: #999; border-color: #ccc; }
   input.ver { border: 0; background: transparent; color: #888; font-size: 0.79em; width: 10em; padding: 0; }
@@ -56,7 +61,7 @@
   fieldset.closed .fbody { display: none; }
   fieldset.closed .fsum { display: block; }
   fieldset.closed { padding-top: 2px; padding-bottom: 4px; }
-  .secbar { text-align: right; margin: -4px 4px 4px 0; font-size: 0.92em; }
+  .secbar { text-align: right; margin: -4px 4px 4px 0; font-size: 0.92em; overflow: hidden; }  /* umschliesst die links schwebende "Ansicht" (V13/Edge: sonst rutscht "Linien" daneben) */
   .uimode { float: left; margin-left: 6px; color: #4a6a85; }
   .uimode label { margin-right: 0.5em; }
   .secall { color: #1f5f99; text-decoration: none; white-space: nowrap; }
@@ -360,19 +365,11 @@
   </div>
 </fieldset>
 
-<input type="text" id="ScrW" style="display:none"><input type="text" id="ScrH" style="display:none">
-<div class="buttons">
+<input type="text" id="ZoomInit" style="display:none"><input type="text" id="FitIn" style="display:none"><input type="text" id="FitNeed" style="display:none"><input type="text" id="ScrW" style="display:none"><input type="text" id="ScrH" style="display:none">
+<div class="buttons" id="BtnBar">
   <span class="zoombox">
     <label for="ZoomLevel" ondblclick="toggleZoomInfo()">Zoom</label>
     <select id="ZoomLevel" onchange="onZoomLevelChanged(this)">
-      <option value="Auto">Auto</option>
-      <option value="100%">100%</option>
-      <option value="125%">125%</option>
-      <option value="150%">150%</option>
-      <option value="175%">175%</option>
-      <option value="200%">200%</option>
-      <option value="225%">225%</option>
-      <option value="250%">250%</option>
     </select>
     <span id="ZoomInfo"></span>
   </span>
@@ -380,7 +377,7 @@
   <input type="text" id="Collapsed" style="display:none">
   <input id="ButtonOK" class="FormButton" type="button" value="OK">
   <input id="ButtonCancel" class="FormButton" type="button" value="Abbrechen" data-en="Cancel">
-</div>
+</div><div id="EndMark" style="height:0"></div>
 <script type="text/javascript">
 // Einfaches JavaScript (ES3), damit es auch in der Dialog-Ansicht von VCarve laeuft.
 
@@ -440,11 +437,28 @@ function dpiToZoom() {
 
 // Gewaehlte Stufe; "Auto", solange die Liste noch nichts Brauchbares liefert
 // (VCarve stellt den gemerkten Wert erst nach dem Laden ein).
+// V13: VCarve waehlt den gemerkten Zoom beim Start nicht aus (Liste wird erst nach AddDropDownList gefuellt) ->
+// einmal selbst den Eintrag mit dem Text aus "ZoomInit" waehlen
+function zoomInitSel(sel) {
+  if (sel._zinit) return;
+  var zi = document.getElementById("ZoomInit"), want = zi ? String(zi.value || "") : "";
+  if (!want || !sel.options || sel.options.length == 0) return;   // Liste noch leer: beim naechsten Aufruf
+  sel._zinit = true;
+  for (var i = 0; i < sel.options.length; i++) {
+    if (String(sel.options[i].text || sel.options[i].innerText || "").replace(/^\s+|\s+$/g, "") == want) { sel.selectedIndex = i; return; }
+  }
+}
 function selectedZoom() {
   var sel = document.getElementById("ZoomLevel");
+  if (sel) zoomInitSel(sel);
   if (!sel || sel.selectedIndex < 0) return "Auto";
   var opt = sel.options[sel.selectedIndex];
-  return opt ? opt.value : "Auto";
+  if (!opt) return "Auto";
+  // Eintraege kommen aus Lua (AddDropDownListValue): VCarve setzt als value u. U. nur eine Nummer -> den Text nehmen
+  var v = String(opt.value || ""), tx = String(opt.text || opt.innerText || "").replace(/^\s+|\s+$/g, "");
+  if (/^(Auto|\d+\s*%)$/i.test(v)) return v;
+  if (/^(Auto|\d+\s*%)$/i.test(tx)) return /^auto$/i.test(tx) ? "Auto" : tx;
+  return "Auto";
 }
 
 // Hoehe des Inhalts bei Grundschrift mit dem Fenster vergleichen. 100 = passt
@@ -466,6 +480,20 @@ function fitPercent() {
 // "Auto" verkleinert, wenn der Inhalt nicht in die Fensterhoehe passt, und
 // vergroessert sonst nach Bildschirm-DPI.
 // force = true: neu messen (Fenstergroesse oder Textlaengen haben sich geaendert).
+// "Auto": Schrift nach Bildschirmhoehe (ca. 1100 px = 100 %, hochaufloesend bis 200 %), aber nur so gross,
+// wie die Fensterbreite zulaesst (ca. 520 px = 100 %). Zu langer Inhalt wird gescrollt, nicht verkleinert –
+// die Knopfleiste mit OK bleibt unten sichtbar.
+function autoZoomPct() {
+  var sh = (window.screen && screen.availHeight) || 0;
+  var scr = sh > 300 ? Math.round(sh / 1100 * 100 / 5) * 5 : 100;
+  scr = Math.max(scr, dpiToZoom());
+  var de = document.documentElement, w = (de && de.clientWidth) || document.body.clientWidth || 520;
+  var wid = Math.floor(w / 520 * 100 / 5) * 5;
+  var pct = Math.min(scr, Math.max(100, wid));
+  if (pct < 100) pct = 100;
+  if (pct > 200) pct = 200;
+  return pct;
+}
 var shownZoom = "";
 function applyZoom(force) {
   var b = document.body;
@@ -475,8 +503,7 @@ function applyZoom(force) {
   shownZoom = val;
   var pct;
   if (val == "Auto") {
-    var fit = fitPercent();
-    pct = (fit < 100) ? fit : dpiToZoom();
+    pct = autoZoomPct();
   } else {
     pct = parseInt(val, 10);
   }
@@ -489,6 +516,36 @@ function applyZoom(force) {
   b.className = "nowrapcol";
   if (b.scrollWidth > b.clientWidth) b.className = "";
   showZoomInfo(val, pct);
+  fitWindow(false);                      // nur melden – Groesse aendert der Anwender (Ziehen) selbst
+}
+
+// Fensterhoehe nach dem Inhalt: Innenhoehe und benoetigte Hoehe an Lua melden (beim naechsten Oeffnen
+// passt das Fenster); ausserdem versuchen, das Fenster gleich anzupassen (wirkt nur, wenn VCarve es zulaesst).
+var fitBusy = false, fitDiag = "";
+// live = true nur beim Oeffnen und beim Auf-/Zuklappen; beim Ziehen am Fenster nicht zurueckspringen.
+function fitWindow(live) {
+  try {
+    var b = document.body, de = document.documentElement;
+    var inner = window.innerHeight || de.clientHeight;
+    // Ende des Inhalts: Marke unter der Knopfleiste (Lage im Dokument, unabhaengig vom Scrollen)
+    var mk = document.getElementById("EndMark"), sy = window.pageYOffset || de.scrollTop || 0;
+    var need = mk ? Math.ceil(mk.getBoundingClientRect().top + sy) + 16 : b.offsetHeight + 28;
+    var bt = document.getElementById("BtnBar");
+    if (bt) need = Math.max(need, Math.ceil(bt.offsetTop + bt.offsetHeight) + 16);
+    fitDiag = "in " + inner + " / out " + (window.outerHeight || 0) + " / need " + need + " / body " + b.offsetHeight + " / dpr " + (window.devicePixelRatio || 1);
+    var maxH = (window.screen && screen.availHeight) ? screen.availHeight - 60 : 0;
+    document.getElementById("FitIn").value = inner;
+    document.getElementById("FitNeed").value = need;
+    if (!live || fitBusy || !inner || !need) return;
+    var want = need;
+    if (maxH > 300 && want > maxH - ((window.outerHeight || inner) - inner)) want = maxH - ((window.outerHeight || inner) - inner);
+    if (want < 300) want = 300;
+    if (Math.abs(want - inner) > 12 && window.resizeBy) {
+      fitBusy = true;
+      try { window.resizeBy(0, want - inner); } catch (e) {}
+      setTimeout(function () { fitBusy = false; }, 300);
+    }
+  } catch (e) {}
 }
 
 function onZoomLevelChanged(sel) { applyZoom(true); }
@@ -508,7 +565,7 @@ function showZoomInfo(val, pct) {
   el.innerHTML = " dpi " + (screen.deviceXDPI ? screen.deviceXDPI : "?") +
                  " / " + val + " -> " + pct + "%" +
                  " / Fenster " + (de.clientWidth || 0) + "x" + (de.clientHeight || 0) +
-                 " / Inhalt " + b.scrollWidth + "x" + b.scrollHeight;
+                 " / Inhalt " + b.scrollWidth + "x" + b.scrollHeight + " / " + fitDiag;
 }
 
 // Maß-Layer-Feld ausgrauen, solange "ausblenden" angekreuzt ist.
@@ -1006,6 +1063,7 @@ function reportScreen() {
       document.getElementById("ScrH").value = screen.availHeight;
     }
   } catch (e) {}
+  fitWindow(false);                      // Hoehe melden (VCarve leert die Felder nach dem Laden)
 }
 setInterval(reportScreen, 1000);
 

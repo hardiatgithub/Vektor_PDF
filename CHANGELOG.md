@@ -5,6 +5,16 @@ Neueste Version steht oben.
 
 ## [Unveröffentlicht]
 
+### Behoben (VCarve V13)
+- **Zoom-Auswahl war in V13 leer:** V13 verwirft die Einträge, die im HTML stehen. Die Stufen (Auto, 100–250 %)
+  kommen jetzt aus dem Gadget, der zuletzt gewählte Zoom wird beim Öffnen wieder ausgewählt. In 12.5 unverändert.
+- **Bereich „Linien“ rutschte in V13 nach rechts** (neben „Ansicht: Einfach / Erweitert“) und wurde bei größerem
+  Zoom abgeschnitten. Die Zeile mit der Ansicht schließt jetzt sauber ab.
+- **Hochauflösende Bildschirme:** „Zoom: Auto“ richtet die Schrift nach der Bildschirmhöhe (ca. 1100 px = 100 %,
+  bis 200 %), begrenzt durch die Fensterbreite. Zu langer Inhalt wird gescrollt statt verkleinert. Das Fenster
+  startet auf großen Bildschirmen entsprechend breiter.
+- **OK, Vorschau und Abbrechen bleiben immer sichtbar:** Die Knopfleiste steht fest am unteren Fensterrand (V13).
+
 ### Neu (Branch display_minimization)
 - **Ersatz für nicht lesbare Vectric-Maße (mit \*)** – Schalter „Nicht lesbare Vectric-Maße ersetzen (\*)“ im Bereich
   Bemaßung (Ansicht *Erweitert*), **standardmäßig aus**, weil es bei Schrägmaßen oft danebenliegt. Kann ein Vectric-Maß nicht sicher erkannt werden, misst das

@@ -2038,9 +2038,11 @@ local function SaveWindowState(reg, dialog)
     reg:SetDouble("WindowWidth", dialog.WindowWidth)
   end
   if dialog.WindowHeight ~= nil and dialog.WindowHeight > 0 then
+    -- Groesse so merken, wie der Anwender das Fenster gezogen hat
     reg:SetDouble("WindowHeight", dialog.WindowHeight)
   end
-  reg:SetString("ZoomLevel", dialog:GetDropDownListValue("ZoomLevel") or "Auto")
+  local zv = dialog:GetDropDownListValue("ZoomLevel") or "Auto"
+  if zv == "Auto" or zv:match("^%d+%%$") then reg:SetString("ZoomLevel", zv) end
   -- zugeklappte Bereiche des Dialogs (auch bei Abbrechen merken)
   pcall(function() reg:SetString("Collapsed", dialog:GetTextField("Collapsed") or "") end)
   -- Ansicht Einfach (1) / Erweitert (2)
@@ -2164,9 +2166,24 @@ function main(script_path)
   local scr_w, scr_h = reg:GetInt("ScreenW", 0), reg:GetInt("ScreenH", 0)
   if scr_h > 300 then win_h = math.min(win_h, scr_h - 60) end
   if scr_w > 300 then win_w = math.min(win_w, scr_w - 40) end
+  -- Hochaufloesender Bildschirm: Fenster mindestens so breit, dass die groessere Auto-Schrift Platz hat
+  -- (nur die Breite – die Hoehe bleibt, wie sie zuletzt war, sonst bleibt unter zugeklappten Bereichen viel leer)
+  if scr_h > 300 then
+    local f = math.max(1, math.min(2, scr_h / 1100))
+    local max_w = (scr_w > 300) and (scr_w - 40) or WIN_W_DEFAULT * f
+    win_w = math.max(win_w, math.min(WIN_W_DEFAULT * f, max_w))
+  end
 
   local dialog = HTML_Dialog(false, "file:" .. script_path .. "\\Vektor_PDF_".. G_version.. ".htm", win_w, win_h, G_title .. " - Version " .. VersionText())
-  dialog:AddDropDownList("ZoomLevel", reg:GetString("ZoomLevel", "Auto"))
+  -- Zoom: Eintraege aus Lua (ab V13 verwirft AddDropDownList die <option> aus der Seite); gemerkten Wert danach waehlen
+  local zoom_v = reg:GetString("ZoomLevel", "Auto") or "Auto"
+  if not (zoom_v == "Auto" or zoom_v:match("^%d+%%$")) then zoom_v = "Auto" end
+  dialog:AddDropDownList("ZoomLevel", zoom_v)
+  for _, z in ipairs({ "Auto", "100%", "125%", "150%", "175%", "200%", "225%", "250%" }) do
+    pcall(function() dialog:AddDropDownListValue("ZoomLevel", z) end)
+  end
+  pcall(function() dialog:UpdateDropDownListValue("ZoomLevel", zoom_v) end)
+  dialog:AddTextField("ZoomInit", zoom_v)                         -- V13: Auswahl beim Start setzt der Dialog selbst
   dialog:AddRadioGroup("Lang", lang)
   dialog:AddTextField("Version", "v" .. VersionText())
   -- Zahlenfelder als Text: Komma und Punkt werden beide akzeptiert
@@ -2285,6 +2302,8 @@ function main(script_path)
 
   dialog:AddTextField("ScrW", "")
   dialog:AddTextField("ScrH", "")
+  dialog:AddTextField("FitIn", "")
+  dialog:AddTextField("FitNeed", "")
   -- Export als Funktion: laeuft nach OK (preview = false) und beim Knopf "Vorschau" (preview = true,
   -- der Dialog ist dann noch offen)
   local function Export(preview)
