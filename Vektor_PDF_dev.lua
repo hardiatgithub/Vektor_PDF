@@ -2316,6 +2316,7 @@ function main(script_path)
     pcall(function() dialog:AddDropDownListValue("ZoomLevel", z) end)
   end
   pcall(function() dialog:UpdateDropDownListValue("ZoomLevel", zoom_v) end)
+  dialog:AddTextField("DimApi", DIM_API and "1" or "0")       -- V13: Vectric-Masse exakt -> Ersatz (*) ausblenden
   dialog:AddTextField("ZoomInit", zoom_v)                         -- V13: Auswahl beim Start setzt der Dialog selbst
   dialog:AddRadioGroup("Lang", lang)
   dialog:AddTextField("Version", "v" .. VersionText())
@@ -2328,7 +2329,7 @@ function main(script_path)
     return str
   end
   local function AddNum(id, default) dialog:AddTextField(id, NumStr(reg:GetDouble(id, default))) end
-  AddNum("LineWidth", 0.5)
+  AddNum("LineWidth", 0.3)
   AddNum("DimLineWidth", 0.25)
   AddNum("ArrowSize", 2.5)
   AddNum("Margin", 10)
@@ -2378,7 +2379,8 @@ function main(script_path)
   dialog:AddTextField("LayerList", table.concat(layer_items, "|"))
   dialog:AddTextField("LayerSel", reg:GetString("LayerSel", ""))
   dialog:AddTextField("LayerStyle", reg:GetString("LayerStyle", ""))
-  dialog:AddTextField("Collapsed", reg:GetString("Collapsed", ""))
+  -- erster Start: nur "Linien" und "Welche Vektoren" offen, der Rest zeigt seine Zusammenfassung
+  dialog:AddTextField("Collapsed", reg:GetString("Collapsed", "dims,labels,page,file"))
   -- zugeklappte Bereiche, z. B. "labels,page"   -- "Name=Art:Staerke|..." je Layer
   dialog:AddRadioGroup("SheetMode", reg:GetInt("SheetMode", 1))
   dialog:AddCheckBox("DrawBorder", reg:GetBool("DrawBorder", false))
@@ -3956,9 +3958,15 @@ function main(script_path)
     keep[#keep + 1] = fd.PathName
     while #keep > 20 do table.remove(keep, 1) end
     reg:SetString("PreviewFiles", table.concat(keep, "|"))
-  elseif pdf_path == "" then                -- kein Pfad eingetragen: wie bisher fragen
+  else                                      -- immer nachfragen; der Pfad im Feld ist der Vorschlag
+    local sug = (pdf_path ~= "") and pdf_path or T("Zeichnung.pdf", "Drawing.pdf")
+    local sdir, sname = SplitPath(sug)
     fd = FileDialog()
-    if not fd:FileSave("pdf", T("Zeichnung.pdf", "Drawing.pdf"), T("PDF Dateien", "PDF files") .. " (*.pdf)|*.pdf|") then
+    local dir_ok = false
+    if sdir ~= "" then dir_ok = pcall(function() fd.InitialDirectory = sdir end) end
+    -- ohne InitialDirectory (aeltere VCarve) den ganzen Pfad als Dateinamen vorschlagen
+    local fname = (dir_ok and sname ~= "") and sname or sug
+    if not fd:FileSave("pdf", fname, T("PDF Dateien", "PDF files") .. " (*.pdf)|*.pdf|") then
       return false
     end
   end
