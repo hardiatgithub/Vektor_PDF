@@ -15,6 +15,10 @@ Neueste Version steht oben.
 - **Ansicht „Einfach / Erweitert“ entfernt:** Der Dialog zeigt immer alle Einstellungen; zum Aufräumen gibt es
   „Alle zu“ / „Alle auf“ und das Zuklappen der einzelnen Bereiche.
 
+### Behoben
+- **Linienarten je Layer ließen sich nicht entfernen:** Stärke 0 gilt jetzt wie leer (keine eigene Stärke); ein Layer mit
+  „durchgezogen“ und ohne Stärke ist wieder Standard. Neu: „Alle auf Standard zurücksetzen“ unter der Liste.
+
 ### Behoben (VCarve V13)
 - **Zoom-Auswahl war in V13 leer:** V13 verwirft die Einträge, die im HTML stehen. Die Stufen (Auto, 100–250 %)
   kommen jetzt aus dem Gadget, der zuletzt gewählte Zoom wird beim Öffnen wieder ausgewählt. In 12.5 unverändert.

@@ -674,13 +674,28 @@ function buildStyles() {
       html += '</select></td><td><input class="num" type="text" id="StyW' + i +
               '" onkeyup="saveStyles()" onchange="saveStyles()"> mm</td></tr>';
     }
-    box.innerHTML = html + '</table>';
+    html += '</table><a href="#" onclick="resetStyles(); return false;">' +
+            (en ? "Reset all to standard" : "Alle auf Standard zur\u00fccksetzen") + '</a>';
+    box.innerHTML = html;
     applyStyles();
   } else if (!stylesTouched) {
     // VCarve setzt den Feldwert erst nach dem Laden -> uebernehmen, sobald er sich aendert
     var fld = document.getElementById("LayerStyle");
     if (fld && fld.value != stylesShown) applyStyles();
   }
+}
+// Alle Layer zurueck auf Standard (durchgezogen, Staerke wie oben) – auch gemerkte Eintraege anderer Zeichnungen
+function resetStyles() {
+  stylesTouched = true;
+  document.getElementById("LayerStyle").value = "";
+  for (var i = 0; i < styleNames.length; i++) {
+    var sel = document.getElementById("StyK" + i), w = document.getElementById("StyW" + i), td = document.getElementById("StyN" + i);
+    if (sel) sel.value = "1";
+    if (w) w.value = "";
+    if (td) td.className = "";
+  }
+  styleInfo(0);
+  syncSums();
 }
 function saveStyles() {
   stylesTouched = true;
@@ -690,6 +705,7 @@ function saveStyles() {
     if (!sel || !w) continue;
     var name = styleNames[i], k = sel.value || "1";
     var wv = w.value.replace(/[^\d.,]/g, "");
+    if (wv != "" && !(parseFloat(wv.replace(",", ".")) > 0)) wv = "";   // 0 = keine eigene Staerke
     var td = document.getElementById("StyN" + i);
     if (k == "1" && wv == "") {
       delete sm.map[name];
