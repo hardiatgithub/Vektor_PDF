@@ -2341,7 +2341,7 @@ function main(script_path)
   dialog:AddTextField("ScaleVal", reg:GetString("ScaleVal", "1:5"))
   dialog:AddRadioGroup("Orient", reg:GetInt("Orient", 1))
   -- Papier: 1 = A4, 2 = US Letter (Standard: Letter bei Zoll-Zeichnungen)
-  dialog:AddRadioGroup("Paper", reg:GetInt("Paper", job.InMM and 1 or 2))
+  dialog:AddRadioGroup("Paper", reg:GetInt("Paper", (job.InMM and lang ~= 2) and 1 or 2))   -- Englisch/Zoll: Letter
   -- Quelle: 1 = Auswahl, 2 = alle sichtbaren Layer, 3 = gewaehlte Layer (wird gemerkt)
   local src_def = job.Selection.IsEmpty and 2 or 1
   if reg:GetInt("Source", 0) == 3 then src_def = 3 end

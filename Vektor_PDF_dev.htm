@@ -163,8 +163,8 @@
 <body>
 <h2>
   <span class="lang">
-    <label><input type="radio" name="Lang" value="1" onclick="syncAll()"> Deutsch</label>
-    <label><input type="radio" name="Lang" value="2" onclick="syncAll()"> English</label>
+    <label><input type="radio" name="Lang" value="1" onclick="langPaper('1')"> Deutsch</label>
+    <label><input type="radio" name="Lang" value="2" onclick="langPaper('2')"> English</label>
   </span>
   <span class="t" data-en="Export vectors as PDF">Vektoren als PDF exportieren</span>
   <input class="ver" type="text" id="Version" readonly tabindex="-1">
@@ -978,6 +978,12 @@ function dslDown(e) {
   return false;
 }
 // Papiername (A4 / Letter) in die Beschriftungen einsetzen (nach syncLang!)
+// Sprache umgestellt: Papier passend vorwaehlen (English -> US Letter, Deutsch -> A4); danach frei aenderbar
+function langPaper(lang) {
+  var want = (lang == "2") ? "2" : "1", r = document.getElementsByName("Paper");
+  for (var i = 0; i < r.length; i++) r[i].checked = (r[i].value == want);
+  syncAll();
+}
 function syncPaper() {
   var r = document.getElementsByName("Paper"), nm = "A4";
   for (var i = 0; i < r.length; i++) { if (r[i].checked && r[i].value == "2") nm = "Letter"; }

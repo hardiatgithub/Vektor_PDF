@@ -12,6 +12,7 @@ Neueste Version steht oben.
   Erkennung weiter; die Abschlussmeldung weist darauf hin.
 
 ### Geändert
+- **Papier folgt der Sprache:** Beim Umschalten auf English wird US Letter gewählt, bei Deutsch A4 (danach frei änderbar).
 - **Immer nur ein Bereich offen:** Klappt man einen Bereich auf, gehen die anderen zu und zeigen ihre Zusammenfassung.
   „Alle auf“ entfällt, „Alle zu“ bleibt.
 - **Grundwerte für den ersten Start:** Linienstärke 0,3 mm (statt 0,5); nur „Linien“ aufgeklappt,
