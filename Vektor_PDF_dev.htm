@@ -171,7 +171,7 @@
 </h2>
 <div class="secbar">
   <a href="#" class="secall" onclick="setAllSecs(true); return false;" title="Alle Bereiche zuklappen – nur die Zusammenfassungen zeigen" data-title-en="Collapse all sections – show the summaries only">&#9658; <span class="t" data-en="Collapse all">Alle zu</span></a>
-  &nbsp;&nbsp;<a href="#" class="secall" onclick="setAllSecs(false); return false;" title="Alle Bereiche aufklappen" data-title-en="Expand all sections">&#9660; <span class="t" data-en="Expand all">Alle auf</span></a>
+
 </div>
 
 <fieldset class="s-lines">
@@ -747,8 +747,11 @@ function setAllSecs(closed) {
   for (var i = 0; i < SECS.length; i++) secSet(SECS[i], closed);
   saveSecs();
 }
+// Immer nur ein Bereich offen: beim Aufklappen werden die anderen zugeklappt (Zusammenfassung sichtbar)
 function toggleSec(k) {
-  secSet(k, !secIsClosed(k));
+  var open = secIsClosed(k);
+  if (open) for (var i = 0; i < SECS.length; i++) if (SECS[i] != k) secSet(SECS[i], true);
+  secSet(k, !open);
   saveSecs();
 }
 function saveSecs() {
@@ -764,8 +767,12 @@ function applyCollapsed() {
   var c = document.getElementById("Collapsed");
   if (!c || secTouched || c.value == secShown) return;   // VCarve setzt den Wert erst nach dem Laden
   secShown = c.value;
-  var v = "," + c.value + ",";
-  for (var i = 0; i < SECS.length; i++) secSet(SECS[i], v.indexOf("," + SECS[i] + ",") >= 0);
+  var v = "," + c.value + ",", one = false;
+  for (var i = 0; i < SECS.length; i++) {            // gemerkt: hoechstens der erste offene Bereich bleibt offen
+    var cl = v.indexOf("," + SECS[i] + ",") >= 0 || one;
+    if (!cl) one = true;
+    secSet(SECS[i], cl);
+  }
   applyZoom(true);
 }
 function radioVal(name) {

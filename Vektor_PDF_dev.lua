@@ -2379,8 +2379,8 @@ function main(script_path)
   dialog:AddTextField("LayerList", table.concat(layer_items, "|"))
   dialog:AddTextField("LayerSel", reg:GetString("LayerSel", ""))
   dialog:AddTextField("LayerStyle", reg:GetString("LayerStyle", ""))
-  -- erster Start: nur "Linien" und "Welche Vektoren" offen, der Rest zeigt seine Zusammenfassung
-  dialog:AddTextField("Collapsed", reg:GetString("Collapsed", "dims,labels,page,file"))
+  -- immer nur ein Bereich offen; erster Start: "Linien", der Rest zeigt seine Zusammenfassung
+  dialog:AddTextField("Collapsed", reg:GetString("Collapsed", "vectors,dims,labels,page,file"))
   -- zugeklappte Bereiche, z. B. "labels,page"   -- "Name=Art:Staerke|..." je Layer
   dialog:AddRadioGroup("SheetMode", reg:GetInt("SheetMode", 1))
   dialog:AddCheckBox("DrawBorder", reg:GetBool("DrawBorder", false))

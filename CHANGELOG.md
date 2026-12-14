@@ -12,13 +12,15 @@ Neueste Version steht oben.
   Erkennung weiter; die Abschlussmeldung weist darauf hin.
 
 ### Geändert
-- **Grundwerte für den ersten Start:** Linienstärke 0,3 mm (statt 0,5); nur „Linien“ und „Welche Vektoren“ aufgeklappt,
+- **Immer nur ein Bereich offen:** Klappt man einen Bereich auf, gehen die anderen zu und zeigen ihre Zusammenfassung.
+  „Alle auf“ entfällt, „Alle zu“ bleibt.
+- **Grundwerte für den ersten Start:** Linienstärke 0,3 mm (statt 0,5); nur „Linien“ aufgeklappt,
   die übrigen Bereiche zeigen ihre Zusammenfassung. Hinweis neben der Linienstärke: 0,2 fein · 0,3 normal · 0,5 dick.
 - **„Nicht lesbare Vectric-Maße ersetzen (\*)“** wird ab VCarve 13 ausgeblendet (dort werden alle Maße exakt gelesen).
 - **Speichern fragt immer nach:** Nach OK öffnet sich immer das Fenster „Speichern unter“; der Pfad aus dem Feld
   „Speichern unter“ ist der Vorschlag. Bisher wurde ohne Nachfrage gespeichert, sobald dort ein Pfad stand.
 - **Ansicht „Einfach / Erweitert“ entfernt:** Der Dialog zeigt immer alle Einstellungen; zum Aufräumen gibt es
-  „Alle zu“ / „Alle auf“ und das Zuklappen der einzelnen Bereiche.
+  „Alle zu“ und das Auf- und Zuklappen der einzelnen Bereiche.
 
 ### Behoben
 - **Linienarten je Layer ließen sich nicht entfernen:** Stärke 0 gilt jetzt wie leer (keine eigene Stärke); ein Layer mit
