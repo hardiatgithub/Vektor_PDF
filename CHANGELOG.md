@@ -3,7 +3,7 @@
 Alle wichtigen Änderungen an **Vektor_PDF** werden hier festgehalten.
 Neueste Version steht oben.
 
-## [Unveröffentlicht]
+## [1.6.0-beta.1] – 2026-12-15
 
 ### Neu (VCarve V13)
 - **Vectric-Bemaßungen werden exakt übernommen:** Ab VCarve 13 liest das Gadget die Maße direkt aus VCarve
@@ -15,8 +15,9 @@ Neueste Version steht oben.
 - **Papier folgt der Sprache:** Beim Umschalten auf English wird US Letter gewählt, bei Deutsch A4 (danach frei änderbar).
 - **Immer nur ein Bereich offen:** Klappt man einen Bereich auf, gehen die anderen zu und zeigen ihre Zusammenfassung.
   „Alle auf“ entfällt, „Alle zu“ bleibt.
-- **Grundwerte für den ersten Start:** Linienstärke 0,3 mm (statt 0,5); nur „Linien“ aufgeklappt,
-  die übrigen Bereiche zeigen ihre Zusammenfassung. Hinweis neben der Linienstärke: 0,2 fein · 0,3 normal · 0,5 dick.
+- **Grundwerte für den ersten Start:** Sprache Englisch (damit US Letter), Bemaßung nur Vectric, alle sichtbaren Layer,
+  alle Seiten, Linienstärke 0,3 mm (statt 0,5); nur „Linien“ aufgeklappt, die übrigen Bereiche zeigen ihre Zusammenfassung.
+  Eine gemerkte Wahl „Nur ausgewählte“ gilt nur, wenn etwas ausgewählt ist – sonst alle sichtbaren Layer. Hinweis neben der Linienstärke: 0,2 fein · 0,3 normal · 0,5 dick.
 - **„Nicht lesbare Vectric-Maße ersetzen (\*)“** wird ab VCarve 13 ausgeblendet (dort werden alle Maße exakt gelesen).
 - **Speichern fragt immer nach:** Nach OK öffnet sich immer das Fenster „Speichern unter“; der Pfad aus dem Feld
   „Speichern unter“ ist der Vorschlag. Bisher wurde ohne Nachfrage gespeichert, sobald dort ein Pfad stand.
@@ -37,7 +38,7 @@ Neueste Version steht oben.
   startet auf großen Bildschirmen entsprechend breiter.
 - **OK, Vorschau und Abbrechen bleiben immer sichtbar:** Die Knopfleiste steht fest am unteren Fensterrand (V13).
 
-### Neu (Branch display_minimization)
+### Neu (seit 1.5.0-beta.1)
 - **Ersatz für nicht lesbare Vectric-Maße (mit \*)** – Schalter „Nicht lesbare Vectric-Maße ersetzen (\*)“ im Bereich
   Bemaßung (Ansicht *Erweitert*), **standardmäßig aus**, weil es bei Schrägmaßen oft danebenliegt. Kann ein Vectric-Maß nicht sicher erkannt werden, misst das
   Gadget stattdessen den nächsten kleinen geschlossenen Vektor beim Maß (z. B. einen Schlitz) – Breite, wenn das Maß
@@ -75,6 +76,8 @@ Neueste Version steht oben.
   Maßstab/Datum, Seite und Datei. Ausgeblendete Einstellungen gelten weiter. Ist eine davon gerade aktiv (z. B.
   Reihenbemaßung an, Linienarten gesetzt, gewählte Layer, alle Seiten, Notiz, Letter, Materialumriss), bleibt sie
   auch in *Einfach* sichtbar. *Erweitert* zeigt alles wie bisher. Die Wahl wird gemerkt; Grundeinstellung ist *Einfach*.
+
+## [1.5.0-beta.1] und frühere Betas (seit 1.3.2)
 
 ### Neu (Branch LineTypes)
 - **Knopf „Standard“** (Bereich „Bemaßung“, rechts oben): stellt die Bemaßung auf die Grundeinstellung einer

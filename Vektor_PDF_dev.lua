@@ -2279,7 +2279,7 @@ function main(script_path)
   diag_lines = {}
   row_diag_done = false
   local reg = Registry("PDF_Export")
-  local lang = reg:GetInt("Lang", 1)                 -- 1 = Deutsch, 2 = English
+  local lang = reg:GetInt("Lang", 2)                 -- 1 = Deutsch, 2 = English (Grundwert: English)
   local function T(de, en) return (lang == 2) and en or de end
 
   local job = VectricJob()
@@ -2342,9 +2342,9 @@ function main(script_path)
   dialog:AddRadioGroup("Orient", reg:GetInt("Orient", 1))
   -- Papier: 1 = A4, 2 = US Letter (Standard: Letter bei Zoll-Zeichnungen)
   dialog:AddRadioGroup("Paper", reg:GetInt("Paper", (job.InMM and lang ~= 2) and 1 or 2))   -- Englisch/Zoll: Letter
-  -- Quelle: 1 = Auswahl, 2 = alle sichtbaren Layer, 3 = gewaehlte Layer (wird gemerkt)
-  local src_def = job.Selection.IsEmpty and 2 or 1
-  if reg:GetInt("Source", 0) == 3 then src_def = 3 end
+  -- Quelle: 1 = Auswahl, 2 = alle sichtbaren Layer, 3 = gewaehlte Layer (wird gemerkt; Grundwert: alle sichtbaren)
+  local src_def = reg:GetInt("Source", 2)
+  if src_def == 1 and job.Selection.IsEmpty then src_def = 2 end   -- nichts ausgewaehlt: alle sichtbaren
   dialog:AddRadioGroup("Source", src_def)
   -- Layerliste fuer die Auswahl im Dialog: "1:Name" (sichtbar) bzw. "0:Name" (ausgeblendet)
   local layer_items = {}
@@ -2381,8 +2381,8 @@ function main(script_path)
   dialog:AddTextField("LayerStyle", reg:GetString("LayerStyle", ""))
   -- immer nur ein Bereich offen; erster Start: "Linien", der Rest zeigt seine Zusammenfassung
   dialog:AddTextField("Collapsed", reg:GetString("Collapsed", "vectors,dims,labels,page,file"))
-  -- zugeklappte Bereiche, z. B. "labels,page"   -- "Name=Art:Staerke|..." je Layer
-  dialog:AddRadioGroup("SheetMode", reg:GetInt("SheetMode", 1))
+  -- zugeklappte Bereiche, z. B. "labels,page"
+  dialog:AddRadioGroup("SheetMode", reg:GetInt("SheetMode", 2))       -- Grundwert: alle Seiten
   dialog:AddCheckBox("DrawBorder", reg:GetBool("DrawBorder", false))
   dialog:AddCheckBox("DimAuto", reg:GetBool("DimAuto", false))   -- Grundwert: nur Vectric-Bemassung (Auto aus)
   dialog:AddCheckBox("VDimOff", reg:GetBool("VDimOff", false))
