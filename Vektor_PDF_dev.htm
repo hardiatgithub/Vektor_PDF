@@ -5,7 +5,8 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <title>PDF Export</title>
 <style>
-  html, body { overflow: auto; }
+  /* nur das Fenster (html) scrollt – body nicht, sonst wirkt die feste Knopfleiste (sticky) nicht */
+  html { overflow: auto; } body { overflow: visible; }
   /* Skaliert wird nur die Grundschrift (siehe applyZoom): alle Schriftgroessen
      und Feldbreiten sind in em davon abgeleitet, Breiten zusaetzlich in %
      begrenzt. So wird der Text groesser, das Layout bleibt aber so breit wie
@@ -34,6 +35,10 @@
   input.txt { width: 90%; }
   .hint { color: #666; font-size: 0.92em; }
   .buttons { text-align: right; margin-top: 10px; }
+  /* Knopfleiste fest am unteren Fensterrand, auch wenn der Inhalt gescrollt wird (position: fixed kann auch die IE-Ansicht) */
+  .buttons { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; background: #f0f0f0;
+             padding: 6px 12px 6px 12px; border-top: 1px solid #d4d4d4; overflow: hidden; }
+  body { padding-bottom: 3em; }          /* Platz fuer die feste Knopfleiste, damit der letzte Bereich nicht darunter liegt */
   .FormButton { width: 6.7em; margin-left: 6px; }
   input.off { background: #e4e4e4; color: #999; border-color: #ccc; }
   input.ver { border: 0; background: transparent; color: #888; font-size: 0.79em; width: 10em; padding: 0; }
@@ -47,6 +52,20 @@
   .vhint { font-size: 1em; color: #333; margin: 0 0 0.4em 0; }
   .layers label { white-space: nowrap; margin-right: 0.9em; }
   .layers.dim { color: #999; }
+  /* Bereiche auf-/zuklappen: Klick auf die Ueberschrift; zu = nur eine Zeile mit den wichtigsten Einstellungen */
+  fieldset { min-width: 0; }
+  legend { cursor: pointer; }
+  .farr { font-size: 0.75em; }
+  .fsum { display: none; color: #4a5a68; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          padding: 0 0.2em; cursor: pointer; }
+  fieldset.closed .fbody { display: none; }
+  fieldset.closed .fsum { display: block; }
+  fieldset.closed { padding-top: 2px; padding-bottom: 4px; }
+  .secbar { text-align: right; margin: -4px 4px 4px 0; font-size: 0.92em; overflow: hidden; }  /* umschliesst die links schwebende "Ansicht" (V13/Edge: sonst rutscht "Linien" daneben) */
+  .uimode { float: left; margin-left: 6px; color: #4a6a85; }
+  .uimode label { margin-right: 0.5em; }
+  .secall { color: #1f5f99; text-decoration: none; white-space: nowrap; }
+  .secall:hover { text-decoration: underline; }
   .stymenu { border: 1px solid #ccc; background: #fafafa; padding: 0.3em 0.6em; margin: 0.3em 0 0.2em 0; }
   .stytab { width: auto; }
   .stytab th { text-align: left; font-weight: normal; color: #666; font-size: 0.92em; padding: 0 0.33em 0.2em 0.33em; }
@@ -144,47 +163,59 @@
 <body>
 <h2>
   <span class="lang">
-    <label><input type="radio" name="Lang" value="1" onclick="syncAll()"> Deutsch</label>
-    <label><input type="radio" name="Lang" value="2" onclick="syncAll()"> English</label>
+    <label><input type="radio" name="Lang" value="1" onclick="langPaper('1')"> Deutsch</label>
+    <label><input type="radio" name="Lang" value="2" onclick="langPaper('2')"> English</label>
   </span>
   <span class="t" data-en="Export vectors as PDF">Vektoren als PDF exportieren</span>
   <input class="ver" type="text" id="Version" readonly tabindex="-1">
 </h2>
+<div class="secbar">
+  <a href="#" class="secall" onclick="setAllSecs(true); return false;" title="Alle Bereiche zuklappen – nur die Zusammenfassungen zeigen" data-title-en="Collapse all sections – show the summaries only">&#9658; <span class="t" data-en="Collapse all">Alle zu</span></a>
+
+</div>
 
 <fieldset class="s-lines">
-  <legend><span class="t" data-en="Lines">Linien</span></legend>
+  <legend onclick="toggleSec('lines')" title="Klicken: auf- oder zuklappen" data-title-en="Click to expand or collapse"><span class="farr" id="Arr_lines">&#9660;</span> <span class="t" data-en="Lines">Linien</span></legend>
+  <div class="fsum" id="Sum_lines" onclick="toggleSec('lines')"></div>
+  <div class="fbody">
   <table>
     <tr><td><span class="t" data-en="Line width:">Linienstärke:</span></td>
       <td><input class="num" type="text" id="LineWidth"> mm
-      <span class="hint t" data-en="&nbsp;0.3 fine · 0.5 normal · 1.0 bold">&nbsp;0,3 fein · 0,5 normal · 1,0 kräftig</span></td></tr>
-    <tr><td><span class="t" data-en="Colour:">Farbe:</span></td><td>
+      <span class="hint t" data-en="&nbsp;0.2 fine · 0.3 normal · 0.5 thick">&nbsp;0,2 fein · 0,3 normal · 0,5 dick</span></td></tr>
+    <tr data-adv="1"><td><span class="t" data-en="Colour:">Farbe:</span></td><td>
       <span class="hint t" data-en="as in VCarve (colour of the layer)">wie in VCarve (Farbe des Layers)</span></td></tr>
-    <tr><td><span class="t" data-en="Per layer:">Je Layer:</span></td><td>
+    <tr data-adv="styles"><td><span class="t" data-en="Per layer:">Je Layer:</span></td><td>
       <a href="#" id="StyleBtn" class="abtn" onclick="toggleMenu('StyleMenu', 'StyleArrow'); return false;" title="Strichart und Linienstärke für einzelne Layer festlegen" data-title-en="Set line type and line width for individual layers"><span class="t" data-en="Line types">Linienarten</span> <span id="StyleArrow">&#9658;</span></a>
       <span class="hint" id="StyleInfo"></span></td></tr>
   </table>
-  <div id="StyleMenu" class="stymenu" style="display:none">
+  <div data-adv="styles"><div id="StyleMenu" class="stymenu" style="display:none">
     <div id="StyleBox"></div>
     <span class="hint t" data-en="Width empty = line width from above. Remembered by layer name.">Stärke leer = Linienstärke von oben. Wird je Layername gemerkt.</span>
-  </div>
+  </div></div>
   <input type="text" id="LayerStyle" style="display:none">
+  </div>
 </fieldset>
 
 <fieldset class="s-vectors">
-  <legend><span class="t" data-en="Which vectors">Welche Vektoren</span></legend>
+  <legend onclick="toggleSec('vectors')" title="Klicken: auf- oder zuklappen" data-title-en="Click to expand or collapse"><span class="farr" id="Arr_vectors">&#9660;</span> <span class="t" data-en="Which vectors">Welche Vektoren</span></legend>
+  <div class="fsum" id="Sum_vectors" onclick="toggleSec('vectors')"></div>
+  <div class="fbody">
   <label><input type="radio" name="Source" value="1"> <span class="t" data-en="Selected only">Nur ausgewählte</span></label>&nbsp;&nbsp;
   <label><input type="radio" name="Source" value="2"> <span class="t" data-en="All visible layers">Alle sichtbaren Ebenen</span></label>&nbsp;&nbsp;
-  <label><input type="radio" name="Source" value="3"> <span class="t" data-en="Chosen layers:">Gewählte Layer:</span></label>
-  <div id="LayerBox" class="layers"></div>
+  <span data-adv="src3"><label><input type="radio" name="Source" value="3"> <span class="t" data-en="Chosen layers:">Gewählte Layer:</span></label></span>
+  <div data-adv="src3"><div id="LayerBox" class="layers"></div></div>
   <input type="text" id="LayerList" style="display:none"><input type="text" id="LayerSel" style="display:none">
-  <br><span class="t" data-en="Sheets:">Seiten:</span>&nbsp;
+  <div data-adv="sheets" style="margin-top:0.3em"><span class="t" data-en="Sheets:">Seiten:</span>&nbsp;
   <label><input type="radio" name="SheetMode" value="1"> <span class="t" data-en="Current sheet">Aktuelle Seite</span></label>&nbsp;&nbsp;
-  <label><input type="radio" name="SheetMode" value="2"> <span class="t" data-en="All sheets (one PDF page each)">Alle Seiten (je eine PDF-Seite)</span></label>
+  <label><input type="radio" name="SheetMode" value="2"> <span class="t" data-en="All sheets (one PDF page each)">Alle Seiten (je eine PDF-Seite)</span></label></div>
+  </div>
 </fieldset>
 
 <fieldset class="s-dims">
-  <legend><span class="t" data-en="Dimensions">Bemaßung</span></legend>
-  <div class="vhint"><a href="#" id="DimStd" class="abtn" style="float:right; margin:0 0 0 0.6em; background:#fff;" onclick="dimStandard(); return false;" title="Bemaßung auf die Grundeinstellung: nur Vectric-Bemaßung, Auto- und Reihenbemaßung aus" data-title-en="Reset dimensions to the default: Vectric dimensions only, auto and row dimensions off"><span class="t" data-en="Default">Standard</span></a><span class="t" data-en="Vectric dimensions are largely taken over and redrawn – auto dimensions instead or in addition.">Vectric-Bemaßungen werden weitgehend übernommen und neu gezeichnet – Autobemaßung alternativ oder ergänzend.</span></div>
+  <legend onclick="toggleSec('dims')" title="Klicken: auf- oder zuklappen" data-title-en="Click to expand or collapse"><span class="farr" id="Arr_dims">&#9660;</span> <span class="t" data-en="Dimensions">Bemaßung</span></legend>
+  <div class="fsum" id="Sum_dims" onclick="toggleSec('dims')"></div>
+  <div class="fbody">
+  <div class="vhint" data-adv="1"><a href="#" id="DimStd" class="abtn" style="float:right; margin:0 0 0 0.6em; background:#fff;" onclick="dimStandard(); return false;" title="Bemaßung auf die Grundeinstellung: nur Vectric-Bemaßung, Auto- und Reihenbemaßung aus" data-title-en="Reset dimensions to the default: Vectric dimensions only, auto and row dimensions off"><span class="t" data-en="Default">Standard</span></a><span class="t" data-en="Vectric dimensions are largely taken over and redrawn – auto dimensions instead or in addition.">Vectric-Bemaßungen werden weitgehend übernommen und neu gezeichnet – Autobemaßung alternativ oder ergänzend.</span></div>
   <div class="dimbtns">
     <span class="hidecb"><input type="checkbox" id="DimAuto"><input type="checkbox" id="VDimOff"></span>
     <table class="dsl"><tr>
@@ -201,7 +232,7 @@
       <td class="dset"><a href="#" id="AutoBtn" class="abtn" onclick="toggleAutoMenu(); return false;" title="Was die Autobemaßung bemaßt" data-title-en="What auto dimensioning measures"><span class="t" data-en="Auto settings">Auto-Einstellungen</span> <span id="AutoArrow">&#9658;</span></a></td>
     </tr></table>
   </div>
-  <div class="rowdim">
+  <div class="rowdim" data-adv="row">
     <span class="hidecb"><input type="radio" name="RowRef" value="1"><input type="radio" name="RowRef" value="2"><input type="radio" name="RowRef" value="3"></span>
     <table class="dsl" id="RowTab"><tr>
       <td class="dhide"><label title="Gemessen ab der linken unteren Ecke: X unten, Y links – eigener Schalter, unabhängig von der Autobemaßung" data-title-en="Measured from the lower left corner: X below, Y on the left – own switch, independent of auto dimensions"><input type="checkbox" id="RowOn" onclick="syncAll()"> <span class="t" data-en="Row dimensions">Reihenbemaßung</span></label></td>
@@ -254,35 +285,43 @@
       <label><input type="radio" name="DimColor" value="3"> <span class="t" data-en="Red">Rot</span></label>
       <label><input type="radio" name="DimColor" value="4"> <span class="t" data-en="Green">Grün</span></label>
       <label><input type="radio" name="DimColor" value="5"> <span class="t" data-en="Grey">Grau</span></label></td></tr>
-    <tr><td><span class="t" data-en="Line width:">Linienstärke:</span></td>
+    <tr data-adv="1"><td><span class="t" data-en="Line width:">Linienstärke:</span></td>
       <td><input class="num" type="text" id="DimLineWidth"> mm
       <span class="hint t" data-en="&nbsp;dimension lines (default 0.25)">&nbsp;Maßlinien (Standard 0,25)</span></td></tr>
-    <tr><td><span class="t" data-en="Arrow size:">Pfeilgröße:</span></td>
+    <tr data-adv="1"><td><span class="t" data-en="Arrow size:">Pfeilgröße:</span></td>
       <td><input class="num" type="text" id="ArrowSize"> mm
       <span class="hint t" data-en="&nbsp;length of arrow heads (default 2.5)">&nbsp;Länge der Pfeilspitzen (Standard 2,5)</span></td></tr>
     <tr><td><span class="t" data-en="Font size:">Schriftgröße:</span></td>
       <td><input class="num" type="text" id="FontSize"> mm
       <span id="FontWarn" class="fwarn" style="display:none"><span class="t" data-en="&nbsp;large for <span class=&quot;pname&quot;>A4</span> – drawing gets small">&nbsp;groß für <span class="pname">A4</span> – Zeichnung wird klein</span></span></td></tr>
-    <tr><td></td>
+    <tr data-adv="1"><td></td>
       <td><label><input type="checkbox" id="DimAutoSize"> <span class="t" data-en="Scale with drawing:">Mit Maßstab skalieren:</span></label>
         <input class="num" type="text" id="DimModelSize" style="width:3.5em"> <span class="t" data-en="mm in drawing, min.">mm in der Zeichnung, min.</span>
         <input class="num" type="text" id="DimMinFont" style="width:3em"> mm</td></tr>
-    <tr><td></td>
+    <tr data-adv="1"><td></td>
       <td><label><input type="checkbox" id="DimTextInline"> <span class="t" data-en="Value inside the dimension line (like Vectric)">Maßzahl in der Maßlinie (wie Vectric)</span></label></td></tr>
+    <tr id="SubstRow"><td></td>
+      <td><label title="Kann ein Vectric-Maß nicht sicher gelesen werden (meist sehr kleine Maße), misst das Gadget stattdessen das nächste kleine Teil daneben – mit * markiert, bitte kontrollieren. Bei Schrägmaßen oft falsch." data-title-en="If a Vectric dimension cannot be read reliably (mostly very small ones), the gadget measures the nearest small part instead – marked *, please check. Often wrong for aligned dimensions."><input type="checkbox" id="DimSubst"> <span class="t" data-en="Replace unreadable Vectric dimensions (*)">Nicht lesbare Vectric-Maße ersetzen (*)</span></label></td></tr>
   </table>
+  </div>
 </fieldset>
 
 <fieldset class="s-labels">
-  <legend><span class="t" data-en="Labels">Beschriftung</span></legend>
+  <legend onclick="toggleSec('labels')" title="Klicken: auf- oder zuklappen" data-title-en="Click to expand or collapse"><span class="farr" id="Arr_labels">&#9660;</span> <span class="t" data-en="Labels">Beschriftung</span></legend>
+  <div class="fsum" id="Sum_labels" onclick="toggleSec('labels')"></div>
+  <div class="fbody">
   <table>
     <tr><td><span class="t" data-en="Title:">Titel:</span></td><td><input class="txt" type="text" id="Title"></td></tr>
-    <tr><td><span class="t" data-en="Note:">Notiz:</span></td><td><input class="txt" type="text" id="Note"></td></tr>
+    <tr data-adv="note"><td><span class="t" data-en="Note:">Notiz:</span></td><td><input class="txt" type="text" id="Note"></td></tr>
   </table>
   <label><input type="checkbox" id="ShowScale"> <span class="t" data-en="Show scale, unit and date at the bottom">Maßstab, Einheit und Datum unten anzeigen</span></label>
+  </div>
 </fieldset>
 
 <fieldset class="s-page">
-  <legend><span class="t" data-en="Page">Seite</span></legend>
+  <legend onclick="toggleSec('page')" title="Klicken: auf- oder zuklappen" data-title-en="Click to expand or collapse"><span class="farr" id="Arr_page">&#9660;</span> <span class="t" data-en="Page">Seite</span></legend>
+  <div class="fsum" id="Sum_page" onclick="toggleSec('page')"></div>
+  <div class="fbody">
   <label><input type="radio" name="ScaleMode" value="1"> <span class="t" data-en="Fit to <span class=&quot;pname&quot;>A4</span>">Auf <span class="pname">A4</span> einpassen</span></label>&nbsp;&nbsp;
   <label><input type="radio" name="ScaleMode" value="2"> <span class="t" data-en="Scale 1:1">Maßstab 1:1</span></label>&nbsp;&nbsp;
   <label><input type="radio" name="ScaleMode" value="3"> <span class="t" data-en="Scale:">Maßstab:</span></label>
@@ -294,49 +333,46 @@
     <option>1:20</option><option>1:25</option><option>1:50</option><option>1:100</option>
     <option>2:1</option><option>5:1</option>
   </select>
-  <br><span class="t" data-en="Paper:">Papier:</span>&nbsp;
+  <div data-adv="letter"><span class="t" data-en="Paper:">Papier:</span>&nbsp;
   <label><input type="radio" name="Paper" value="1" onclick="syncAll()"> A4</label>&nbsp;
-  <label title="US Letter 8,5 × 11 Zoll (216 × 279 mm)" data-title-en="US Letter 8.5 × 11 in (216 × 279 mm)"><input type="radio" name="Paper" value="2" onclick="syncAll()"> Letter</label>
-  <br><span class="t" data-en="Orientation:">Ausrichtung:</span>&nbsp;
+  <label title="US Letter 8,5 × 11 Zoll (216 × 279 mm)" data-title-en="US Letter 8.5 × 11 in (216 × 279 mm)"><input type="radio" name="Paper" value="2" onclick="syncAll()"> Letter</label></div>
+  <div><span class="t" data-en="Orientation:">Ausrichtung:</span>&nbsp;
   <label><input type="radio" name="Orient" value="1"> <span class="t" data-en="Automatic">Automatisch</span></label>&nbsp;
   <label><input type="radio" name="Orient" value="2"> <span class="t" data-en="Portrait">Hochformat</span></label>&nbsp;
-  <label><input type="radio" name="Orient" value="3"> <span class="t" data-en="Landscape">Querformat</span></label>
-  <table>
+  <label><input type="radio" name="Orient" value="3"> <span class="t" data-en="Landscape">Querformat</span></label></div>
+  <table data-adv="1">
     <tr><td><span class="t" data-en="Margin:">Rand:</span></td><td><input class="num" type="text" id="Margin"> mm</td></tr>
   </table>
-  <label><input type="checkbox" id="DrawBorder"> <span class="t" data-en="Print material outline in grey">Materialumriss grau mitdrucken</span></label>
-</fieldset>
-
-<fieldset class="s-file">
-  <legend><span class="t" data-en="File">Datei</span></legend>
-  <span class="t" data-en="Save as:">Speichern unter:</span>
-  <span class="hint t" data-en="&nbsp;(empty = ask when exporting)">&nbsp;(leer = beim Export nachfragen)</span>
-  <div class="pathrow">
-    <input type="text" id="PdfAsk" style="display:none"><input class="path" type="text" id="PdfPath" onblur="syncPdfAsk(); showPathEnd()" onkeyup="syncPdfAsk()" onchange="syncPdfAsk()" onpaste="setTimeout(syncPdfAsk, 10)" oncut="setTimeout(syncPdfAsk, 10)" title="Vorhandene Datei wird überschrieben" data-title-en="An existing file will be overwritten">
-    <input class="LuaButton" id="BrowsePdf" type="button" value="…" title="Ordner und Namen wählen" data-title-en="Choose folder and name">
+  <label data-adv="border"><input type="checkbox" id="DrawBorder"> <span class="t" data-en="Print material outline in grey">Materialumriss grau mitdrucken</span></label>
   </div>
 </fieldset>
 
-<input type="text" id="ScrW" style="display:none"><input type="text" id="ScrH" style="display:none">
-<div class="buttons">
+<fieldset class="s-file">
+  <legend onclick="toggleSec('file')" title="Klicken: auf- oder zuklappen" data-title-en="Click to expand or collapse"><span class="farr" id="Arr_file">&#9660;</span> <span class="t" data-en="File">Datei</span></legend>
+  <div class="fsum" id="Sum_file" onclick="toggleSec('file')"></div>
+  <div class="fbody">
+  <span class="t" data-en="Save as:">Speichern unter:</span>
+  <span class="hint t" data-en="&nbsp;(empty = ask when exporting)">&nbsp;(leer = beim Export nachfragen)</span>
+  <div class="pathrow">
+    <input type="text" id="PdfAsk" style="display:none"><input class="path" type="text" id="PdfPath" onblur="syncPdfAsk(); showPathEnd()" onkeyup="syncPdfAsk()" onchange="syncPdfAsk()" onpaste="setTimeout(syncPdfAsk, 10)" oncut="setTimeout(syncPdfAsk, 10)" title="Vorschlag für das Speichern – beim OK wird immer nachgefragt" data-title-en="Suggestion for saving – OK always asks">
+    <input class="LuaButton" id="BrowsePdf" type="button" value="…" title="Ordner und Namen wählen" data-title-en="Choose folder and name">
+  </div>
+  </div>
+</fieldset>
+
+<input type="text" id="ZoomInit" style="display:none"><input type="text" id="DimApi" style="display:none"><input type="text" id="FitIn" style="display:none"><input type="text" id="FitNeed" style="display:none"><input type="text" id="ScrW" style="display:none"><input type="text" id="ScrH" style="display:none">
+<div class="buttons" id="BtnBar">
   <span class="zoombox">
     <label for="ZoomLevel" ondblclick="toggleZoomInfo()">Zoom</label>
     <select id="ZoomLevel" onchange="onZoomLevelChanged(this)">
-      <option value="Auto">Auto</option>
-      <option value="100%">100%</option>
-      <option value="125%">125%</option>
-      <option value="150%">150%</option>
-      <option value="175%">175%</option>
-      <option value="200%">200%</option>
-      <option value="225%">225%</option>
-      <option value="250%">250%</option>
     </select>
     <span id="ZoomInfo"></span>
   </span>
   <input class="LuaButton" id="PreviewPdf" style="width: 6.7em; margin-left: 6px;" type="button" value="Vorschau" data-en="Preview" title="PDF mit den aktuellen Einstellungen erzeugen und anzeigen – der Dialog bleibt offen" data-title-en="Create and show the PDF with the current settings – the dialog stays open">
+  <input type="text" id="Collapsed" style="display:none">
   <input id="ButtonOK" class="FormButton" type="button" value="OK">
   <input id="ButtonCancel" class="FormButton" type="button" value="Abbrechen" data-en="Cancel">
-</div>
+</div><div id="EndMark" style="height:0"></div>
 <script type="text/javascript">
 // Einfaches JavaScript (ES3), damit es auch in der Dialog-Ansicht von VCarve laeuft.
 
@@ -396,11 +432,28 @@ function dpiToZoom() {
 
 // Gewaehlte Stufe; "Auto", solange die Liste noch nichts Brauchbares liefert
 // (VCarve stellt den gemerkten Wert erst nach dem Laden ein).
+// V13: VCarve waehlt den gemerkten Zoom beim Start nicht aus (Liste wird erst nach AddDropDownList gefuellt) ->
+// einmal selbst den Eintrag mit dem Text aus "ZoomInit" waehlen
+function zoomInitSel(sel) {
+  if (sel._zinit) return;
+  var zi = document.getElementById("ZoomInit"), want = zi ? String(zi.value || "") : "";
+  if (!want || !sel.options || sel.options.length == 0) return;   // Liste noch leer: beim naechsten Aufruf
+  sel._zinit = true;
+  for (var i = 0; i < sel.options.length; i++) {
+    if (String(sel.options[i].text || sel.options[i].innerText || "").replace(/^\s+|\s+$/g, "") == want) { sel.selectedIndex = i; return; }
+  }
+}
 function selectedZoom() {
   var sel = document.getElementById("ZoomLevel");
+  if (sel) zoomInitSel(sel);
   if (!sel || sel.selectedIndex < 0) return "Auto";
   var opt = sel.options[sel.selectedIndex];
-  return opt ? opt.value : "Auto";
+  if (!opt) return "Auto";
+  // Eintraege kommen aus Lua (AddDropDownListValue): VCarve setzt als value u. U. nur eine Nummer -> den Text nehmen
+  var v = String(opt.value || ""), tx = String(opt.text || opt.innerText || "").replace(/^\s+|\s+$/g, "");
+  if (/^(Auto|\d+\s*%)$/i.test(v)) return v;
+  if (/^(Auto|\d+\s*%)$/i.test(tx)) return /^auto$/i.test(tx) ? "Auto" : tx;
+  return "Auto";
 }
 
 // Hoehe des Inhalts bei Grundschrift mit dem Fenster vergleichen. 100 = passt
@@ -422,6 +475,20 @@ function fitPercent() {
 // "Auto" verkleinert, wenn der Inhalt nicht in die Fensterhoehe passt, und
 // vergroessert sonst nach Bildschirm-DPI.
 // force = true: neu messen (Fenstergroesse oder Textlaengen haben sich geaendert).
+// "Auto": Schrift nach Bildschirmhoehe (ca. 1100 px = 100 %, hochaufloesend bis 200 %), aber nur so gross,
+// wie die Fensterbreite zulaesst (ca. 520 px = 100 %). Zu langer Inhalt wird gescrollt, nicht verkleinert –
+// die Knopfleiste mit OK bleibt unten sichtbar.
+function autoZoomPct() {
+  var sh = (window.screen && screen.availHeight) || 0;
+  var scr = sh > 300 ? Math.round(sh / 1100 * 100 / 5) * 5 : 100;
+  scr = Math.max(scr, dpiToZoom());
+  var de = document.documentElement, w = (de && de.clientWidth) || document.body.clientWidth || 520;
+  var wid = Math.floor(w / 520 * 100 / 5) * 5;
+  var pct = Math.min(scr, Math.max(100, wid));
+  if (pct < 100) pct = 100;
+  if (pct > 200) pct = 200;
+  return pct;
+}
 var shownZoom = "";
 function applyZoom(force) {
   var b = document.body;
@@ -431,8 +498,7 @@ function applyZoom(force) {
   shownZoom = val;
   var pct;
   if (val == "Auto") {
-    var fit = fitPercent();
-    pct = (fit < 100) ? fit : dpiToZoom();
+    pct = autoZoomPct();
   } else {
     pct = parseInt(val, 10);
   }
@@ -445,6 +511,36 @@ function applyZoom(force) {
   b.className = "nowrapcol";
   if (b.scrollWidth > b.clientWidth) b.className = "";
   showZoomInfo(val, pct);
+  fitWindow(false);                      // nur melden – Groesse aendert der Anwender (Ziehen) selbst
+}
+
+// Fensterhoehe nach dem Inhalt: Innenhoehe und benoetigte Hoehe an Lua melden (beim naechsten Oeffnen
+// passt das Fenster); ausserdem versuchen, das Fenster gleich anzupassen (wirkt nur, wenn VCarve es zulaesst).
+var fitBusy = false, fitDiag = "";
+// live = true nur beim Oeffnen und beim Auf-/Zuklappen; beim Ziehen am Fenster nicht zurueckspringen.
+function fitWindow(live) {
+  try {
+    var b = document.body, de = document.documentElement;
+    var inner = window.innerHeight || de.clientHeight;
+    // Ende des Inhalts: Marke unter der Knopfleiste (Lage im Dokument, unabhaengig vom Scrollen)
+    var mk = document.getElementById("EndMark"), sy = window.pageYOffset || de.scrollTop || 0;
+    var need = mk ? Math.ceil(mk.getBoundingClientRect().top + sy) + 16 : b.offsetHeight + 28;
+    var bt = document.getElementById("BtnBar");
+    if (bt) need = Math.max(need, Math.ceil(bt.offsetTop + bt.offsetHeight) + 16);
+    fitDiag = "in " + inner + " / out " + (window.outerHeight || 0) + " / need " + need + " / body " + b.offsetHeight + " / dpr " + (window.devicePixelRatio || 1);
+    var maxH = (window.screen && screen.availHeight) ? screen.availHeight - 60 : 0;
+    document.getElementById("FitIn").value = inner;
+    document.getElementById("FitNeed").value = need;
+    if (!live || fitBusy || !inner || !need) return;
+    var want = need;
+    if (maxH > 300 && want > maxH - ((window.outerHeight || inner) - inner)) want = maxH - ((window.outerHeight || inner) - inner);
+    if (want < 300) want = 300;
+    if (Math.abs(want - inner) > 12 && window.resizeBy) {
+      fitBusy = true;
+      try { window.resizeBy(0, want - inner); } catch (e) {}
+      setTimeout(function () { fitBusy = false; }, 300);
+    }
+  } catch (e) {}
 }
 
 function onZoomLevelChanged(sel) { applyZoom(true); }
@@ -464,7 +560,7 @@ function showZoomInfo(val, pct) {
   el.innerHTML = " dpi " + (screen.deviceXDPI ? screen.deviceXDPI : "?") +
                  " / " + val + " -> " + pct + "%" +
                  " / Fenster " + (de.clientWidth || 0) + "x" + (de.clientHeight || 0) +
-                 " / Inhalt " + b.scrollWidth + "x" + b.scrollHeight;
+                 " / Inhalt " + b.scrollWidth + "x" + b.scrollHeight + " / " + fitDiag;
 }
 
 // Maß-Layer-Feld ausgrauen, solange "ausblenden" angekreuzt ist.
@@ -578,13 +674,28 @@ function buildStyles() {
       html += '</select></td><td><input class="num" type="text" id="StyW' + i +
               '" onkeyup="saveStyles()" onchange="saveStyles()"> mm</td></tr>';
     }
-    box.innerHTML = html + '</table>';
+    html += '</table><a href="#" onclick="resetStyles(); return false;">' +
+            (en ? "Reset all to standard" : "Alle auf Standard zur\u00fccksetzen") + '</a>';
+    box.innerHTML = html;
     applyStyles();
   } else if (!stylesTouched) {
     // VCarve setzt den Feldwert erst nach dem Laden -> uebernehmen, sobald er sich aendert
     var fld = document.getElementById("LayerStyle");
     if (fld && fld.value != stylesShown) applyStyles();
   }
+}
+// Alle Layer zurueck auf Standard (durchgezogen, Staerke wie oben) – auch gemerkte Eintraege anderer Zeichnungen
+function resetStyles() {
+  stylesTouched = true;
+  document.getElementById("LayerStyle").value = "";
+  for (var i = 0; i < styleNames.length; i++) {
+    var sel = document.getElementById("StyK" + i), w = document.getElementById("StyW" + i), td = document.getElementById("StyN" + i);
+    if (sel) sel.value = "1";
+    if (w) w.value = "";
+    if (td) td.className = "";
+  }
+  styleInfo(0);
+  syncSums();
 }
 function saveStyles() {
   stylesTouched = true;
@@ -594,6 +705,7 @@ function saveStyles() {
     if (!sel || !w) continue;
     var name = styleNames[i], k = sel.value || "1";
     var wv = w.value.replace(/[^\d.,]/g, "");
+    if (wv != "" && !(parseFloat(wv.replace(",", ".")) > 0)) wv = "";   // 0 = keine eigene Staerke
     var td = document.getElementById("StyN" + i);
     if (k == "1" && wv == "") {
       delete sm.map[name];
@@ -612,6 +724,148 @@ function saveStyles() {
   }
   document.getElementById("LayerStyle").value = out.join("|");
   styleInfo(n);
+}
+// ---------- Bereiche auf-/zuklappen ----------
+// Zugeklappte Bereiche stehen im versteckten Feld "Collapsed" ("lines,dims,..."); VCarve merkt es sich.
+// Zu zeigt der Bereich eine Zeile mit den wichtigsten Einstellungen (wird laufend aktualisiert).
+var SECS = ["lines", "vectors", "dims", "labels", "page", "file"];
+var secShown = null, secTouched = false;
+function secField(k) {
+  var fs = document.getElementsByTagName("fieldset");
+  for (var i = 0; i < fs.length; i++) if ((" " + fs[i].className + " ").indexOf(" s-" + k + " ") >= 0) return fs[i];
+  return null;
+}
+function secIsClosed(k) { var f = secField(k); return f ? (" " + f.className + " ").indexOf(" closed ") >= 0 : false; }
+function secSet(k, closed) {
+  var f = secField(k);
+  if (!f) return;
+  f.className = "s-" + k + (closed ? " closed" : "");
+  var a = document.getElementById("Arr_" + k);
+  if (a) a.innerHTML = closed ? "&#9658;" : "&#9660;";
+}
+function setAllSecs(closed) {
+  for (var i = 0; i < SECS.length; i++) secSet(SECS[i], closed);
+  saveSecs();
+}
+// Immer nur ein Bereich offen: beim Aufklappen werden die anderen zugeklappt (Zusammenfassung sichtbar)
+function toggleSec(k) {
+  var open = secIsClosed(k);
+  if (open) for (var i = 0; i < SECS.length; i++) if (SECS[i] != k) secSet(SECS[i], true);
+  secSet(k, !open);
+  saveSecs();
+}
+function saveSecs() {
+  secTouched = true;
+  var out = [];
+  for (var i = 0; i < SECS.length; i++) if (secIsClosed(SECS[i])) out.push(SECS[i]);
+  var c = document.getElementById("Collapsed");
+  if (c) c.value = out.join(",");
+  syncSums();
+  applyZoom(true);
+}
+function applyCollapsed() {
+  var c = document.getElementById("Collapsed");
+  if (!c || secTouched || c.value == secShown) return;   // VCarve setzt den Wert erst nach dem Laden
+  secShown = c.value;
+  var v = "," + c.value + ",", one = false;
+  for (var i = 0; i < SECS.length; i++) {            // gemerkt: hoechstens der erste offene Bereich bleibt offen
+    var cl = v.indexOf("," + SECS[i] + ",") >= 0 || one;
+    if (!cl) one = true;
+    secSet(SECS[i], cl);
+  }
+  applyZoom(true);
+}
+function radioVal(name) {
+  var r = document.getElementsByName(name);
+  for (var i = 0; i < r.length; i++) if (r[i].checked) return r[i].value;
+  return "";
+}
+function fval(id) { var e = document.getElementById(id); return e ? e.value : ""; }
+function fchk(id) { var e = document.getElementById(id); return e ? e.checked : false; }
+function secSummary(k, en) {
+  function T(de, e) { return en ? e : de; }
+  var dot = " · ", s = "";
+  if (k == "lines") {
+    s = T("Linienstärke ", "Line width ") + fval("LineWidth") + " mm";
+    var n = 0, sm = styleMap();
+    for (var i = 0; i < styleNames.length; i++) if (sm.map[styleNames[i]]) n++;
+    if (n > 0) s += dot + n + T(" Layer mit eigener Linienart", " layer(s) with own line type");
+  } else if (k == "vectors") {
+    var src = radioVal("Source");
+    if (src == "1") s = T("Nur ausgewählte", "Selected only");
+    else if (src == "3") s = T("Gewählte Layer: ", "Chosen layers: ") + (fval("LayerSel").split("|").join(", ") || "–");
+    else s = T("Alle sichtbaren Ebenen", "All visible layers");
+    s += dot + (radioVal("SheetMode") == "2" ? T("alle Seiten", "all sheets") : T("aktuelle Seite", "current sheet"));
+  } else if (k == "dims") {
+    if (!fchk("DimOn")) s = T("Bemaßung aus", "Dimensions off");
+    else s = [T("Vectric", "Vectric"), T("Vectric + Auto", "Vectric + auto"), T("nur Auto", "auto only")][dslGet()];
+    if (fchk("RowOn")) {
+      s += dot + T("Reihenbemaßung ", "row dimensions ") +
+           (radioVal("RowType") == "2" ? T("Kette", "chain") : T("steigend", "running")) + " (" +
+           [T("Löcher", "holes"), T("beide", "both"), T("Linien", "lines")][rslGet()] + ")";
+    }
+    var col = parseInt(radioVal("DimColor"), 10) || 1;
+    s += dot + [T("schwarz", "black"), T("blau", "blue"), T("rot", "red"), T("grün", "green"), T("grau", "grey")][col - 1] +
+         dot + T("Schrift ", "font ") + fval("FontSize") + " mm";
+  } else if (k == "labels") {
+    var t = fval("Title"), no = fval("Note");
+    s = t != "" ? T("Titel: ", "Title: ") + t : T("kein Titel", "no title");
+    if (no != "") s += dot + T("Notiz: ", "Note: ") + no;
+    if (fchk("ShowScale")) s += dot + T("Maßstab und Datum unten", "scale and date at the bottom");
+  } else if (k == "page") {
+    var sm2 = radioVal("ScaleMode"), pap = radioVal("Paper") == "2" ? "Letter" : "A4";
+    if (sm2 == "2") s = T("Maßstab 1:1", "Scale 1:1");
+    else if (sm2 == "3") s = T("Maßstab ", "Scale ") + fval("ScaleVal");
+    else s = T("Auf " + pap + " einpassen", "Fit to " + pap);
+    s += dot + pap + dot + [T("automatisch", "automatic"), T("Hochformat", "portrait"), T("Querformat", "landscape")][(parseInt(radioVal("Orient"), 10) || 1) - 1];
+    s += dot + T("Rand ", "margin ") + fval("Margin") + " mm";
+  } else if (k == "file") {
+    var pth = fval("PdfPath");
+    if (fval("PdfAsk") == "1" || pth.replace(/\s/g, "") == "") s = T("beim Export nachfragen", "ask when exporting");
+    else s = pth.replace(/^.*[\\\/]/, "") + "  (" + pth.replace(/[\\\/][^\\\/]*$/, "") + ")";
+  }
+  return s;
+}
+function syncSums() {
+  var en = (currentLang() == "2");
+  for (var i = 0; i < SECS.length; i++) {
+    if (!secIsClosed(SECS[i])) continue;
+    var el = document.getElementById("Sum_" + SECS[i]);
+    if (!el) continue;
+    var txt = secSummary(SECS[i], en);
+    if (el.getAttribute("data-sum") != txt) { el.setAttribute("data-sum", txt); el.innerHTML = htmlEsc(txt); el.title = txt; }
+  }
+}
+// ---------- Ansicht Einfach / Erweitert ----------
+// Elemente mit data-adv sind in "Einfach" ausgeblendet; ihre Einstellungen gelten weiter.
+// Ist eine solche Einstellung gerade aktiv (z. B. Reihenbemassung an, Letter), bleibt sie sichtbar.
+var advEls = null;
+function advKeep(k) {
+  if (k == "styles") { var n = 0, sm = styleMap(); for (var i = 0; i < styleNames.length; i++) if (sm.map[styleNames[i]]) n++; return n > 0; }
+  if (k == "src3") return radioVal("Source") == "3";
+  if (k == "sheets") return radioVal("SheetMode") == "2";
+  if (k == "row") return fchk("RowOn");
+  if (k == "note") return fval("Note") != "";
+  if (k == "letter") return radioVal("Paper") == "2";
+  if (k == "border") return fchk("DrawBorder");
+  if (k == "subst") return fchk("DimSubst");
+  return false;
+}
+function syncMode() {
+  if (!advEls) {
+    advEls = [];
+    var all = document.getElementsByTagName("*");
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute && all[i].getAttribute("data-adv")) advEls.push(all[i]);
+  }
+  var simple = false, changed = false;    // Ansicht "Einfach" entfernt – immer alles zeigen
+  // Ab VCarve 13 werden Vectric-Masse exakt gelesen -> Ersatz (*) nur in 12.5 anbieten
+  var sr = document.getElementById("SubstRow");
+  if (sr) { var sd = (fval("DimApi") == "1") ? "none" : ""; if (sr.style.display != sd) { sr.style.display = sd; changed = true; } }
+  for (var j = 0; j < advEls.length; j++) {
+    var el = advEls[j], d = (simple && !advKeep(el.getAttribute("data-adv"))) ? "none" : "";
+    if (el.style.display != d) { el.style.display = d; changed = true; }
+  }
+  if (changed) applyZoom(true);
 }
 function syncLayerBox() {
   var r = document.getElementsByName("Source"), on = false;
@@ -724,6 +978,12 @@ function dslDown(e) {
   return false;
 }
 // Papiername (A4 / Letter) in die Beschriftungen einsetzen (nach syncLang!)
+// Sprache umgestellt: Papier passend vorwaehlen (English -> US Letter, Deutsch -> A4); danach frei aenderbar
+function langPaper(lang) {
+  var want = (lang == "2") ? "2" : "1", r = document.getElementsByName("Paper");
+  for (var i = 0; i < r.length; i++) r[i].checked = (r[i].value == want);
+  syncAll();
+}
 function syncPaper() {
   var r = document.getElementsByName("Paper"), nm = "A4";
   for (var i = 0; i < r.length; i++) { if (r[i].checked && r[i].value == "2") nm = "Letter"; }
@@ -811,7 +1071,7 @@ function syncPdfAsk() {
   var v = (e.value || "").replace(/^\s+|\s+$/g, "");
   a.value = (v == "") ? "1" : "0";
 }
-function syncAll() { syncLang(); syncDimLayer(); buildLayers(); buildStyles(); syncLayerBox(); syncSlider(); syncRowSlider(); syncAutoMenu(); syncFontWarn(); syncPaper(); syncPdfAsk(); applyZoom(false); }
+function syncAll() { syncLang(); syncDimLayer(); buildLayers(); buildStyles(); syncLayerBox(); syncSlider(); syncRowSlider(); syncAutoMenu(); syncFontWarn(); syncPaper(); syncPdfAsk(); applyCollapsed(); syncMode(); syncSums(); applyZoom(false); }
 
 window.onload = function () {
   reportScreen();
@@ -830,6 +1090,7 @@ function reportScreen() {
       document.getElementById("ScrH").value = screen.availHeight;
     }
   } catch (e) {}
+  fitWindow(false);                      // Hoehe melden (VCarve leert die Felder nach dem Laden)
 }
 setInterval(reportScreen, 1000);
 

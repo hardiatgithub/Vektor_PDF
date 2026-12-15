@@ -20,7 +20,7 @@ Printing directly from VCarve gives extremely thin lines that are hard to read i
 
 **Dimensions** – every type can be switched on and off independently
 
-- **Vectric dimensions:** dimensions you added in VCarve (horizontal, vertical, aligned, radii, angles) are carried over into the PDF in a readable form – controlled by the layers in VCarve
+- **Vectric dimensions:** dimensions you added in VCarve (horizontal, vertical, aligned, radii, diameters, angles) are carried over into the PDF in a readable form – controlled by the layers in VCarve. From **VCarve 13** on they are read directly from VCarve and match exactly (position, value with all decimals, your own text); in V12 they are recognised from the drawing
 - **Auto dimensions** (slider *Vectric · both · Auto*, menu "Auto settings ►"):
   - overall size, each vector, circles (R), radii on arcs, angles at corners
   - each one **inside** (through the part) or **outside** (in front of the drawing, with broken extension lines)
@@ -39,7 +39,7 @@ Printing directly from VCarve gives extremely thin lines that are hard to read i
 - Paper **A4** or **US Letter**, portrait/landscape or automatic
 - **Fit to page**, **1:1** or **any scale** (e.g. 1:5, 1:7.5, 2:1)
 - **Title** and **note** at the top, **scale, unit (mm/inch) and date** in the footer
-- **Save as** right in the dialog (empty field = ask when exporting)
+- **Save as** right in the dialog – OK always opens the save window with this path as suggestion
 - Dialog, messages and PDF in **English or German**
 - All settings are remembered
 
@@ -66,7 +66,7 @@ C:\Users\Public\Documents\Vectric Files\Gadgets\VCarve Pro V12.5\Vektor_PDF\
 2. Run **Gadgets → Vektor_PDF**.
 3. Choose lines, dimensions, labels and page settings.
    Use **English / Deutsch** at the top right to switch the language.
-4. Click **OK** – the PDF is saved to the "Save as" path (or you are asked where to save it).
+4. Click **OK** and choose where to save the PDF (the "Save as" path is suggested).
 
 ## A note on dimensions
 
@@ -79,7 +79,7 @@ Less is often more: turning everything on at once quickly clutters the drawing. 
 - VCarve text objects have no vector shape and are skipped – convert text to curves if you want it in the PDF.
 - On every export the gadget writes `vdim_diag.txt` to the gadget folder. It helps to find out why a Vectric dimension is missing.
 - The PDF uses the standard Helvetica font; Ø and accented characters are supported.
-- Developed and tested with **VCarve Pro V12.5** on Windows.
+- Developed and tested with **VCarve Pro V12.5 and V13** on Windows.
 
 ## Thanks
 

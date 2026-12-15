@@ -20,7 +20,7 @@ Der Ausdruck direkt aus VCarve hat extrem dünne Linien und ist in der Werkstatt
 
 **Bemaßung** – alle Arten unabhängig voneinander ein- und ausschaltbar
 
-- **Vectric-Bemaßung:** Maße, die du in VCarve gesetzt hast (waagrecht, senkrecht, schräg, Radien, Winkel), werden gut lesbar ins PDF übernommen – gesteuert über die Layer in VCarve
+- **Vectric-Bemaßung:** Maße, die du in VCarve gesetzt hast (waagrecht, senkrecht, schräg, Radien, Durchmesser, Winkel), werden gut lesbar ins PDF übernommen – gesteuert über die Layer in VCarve. Ab **VCarve 13** werden sie direkt aus VCarve gelesen und stimmen exakt (Lage, Wert mit allen Nachkommastellen, eigener Text); in V12 werden sie aus der Zeichnung erkannt
 - **Auto-Bemaßung** (Schieber *Vectric · beide · Auto*, Menü „Auto-Einstellungen ►“):
   - Gesamtmaße, Maße jedes Vektors, Kreise (R), Radien an Bögen, Winkel an Ecken
   - jeweils wahlweise **innen** (durchs Teil) oder **außen** (vor der Zeichnung, mit unterbrochenen Hilfslinien)
@@ -39,7 +39,7 @@ Der Ausdruck direkt aus VCarve hat extrem dünne Linien und ist in der Werkstatt
 - Papier **A4** oder **US Letter**, Hoch-/Querformat oder automatisch
 - **Einpassen**, **1:1** oder **frei wählbarer Maßstab** (z. B. 1:5, 1:7,5, 2:1)
 - **Titel** und **Notiz** oben, **Maßstab, Einheit (mm/Zoll) und Datum** in der Fußzeile
-- **Speichern unter** direkt im Dialog (leeres Feld = beim Export nachfragen)
+- **Speichern unter** direkt im Dialog – OK öffnet immer das Speichern-Fenster mit diesem Pfad als Vorschlag
 - Dialog, Meldungen und PDF auf **Deutsch oder Englisch**
 - Alle Einstellungen werden gemerkt
 
@@ -65,7 +65,7 @@ C:\Users\Public\Documents\Vectric Files\Gadgets\VCarve Pro V12.5\Vektor_PDF\
 1. Job öffnen und – falls gewünscht – Vektoren auswählen.
 2. **Gadgets → Vektor_PDF** starten.
 3. Linien, Bemaßung, Beschriftung und Seite einstellen.
-4. Mit **OK** bestätigen – das PDF wird unter „Speichern unter“ gespeichert (oder es wird nachgefragt).
+4. Mit **OK** bestätigen und den Speicherort wählen („Speichern unter“ wird vorgeschlagen).
 
 ## Tipp zu den Bemaßungen
 
@@ -78,7 +78,7 @@ Weniger ist oft mehr: Wer alles gleichzeitig aktiviert, bekommt schnell eine üb
 - Vectric-Texte haben keine Vektorform und werden übersprungen – für das PDF in Kurven umwandeln.
 - Bei jedem Export schreibt das Gadget `vdim_diag.txt` in den Gadget-Ordner. Die Datei hilft beim Nachvollziehen, warum ein Vectric-Maß fehlt.
 - Die PDF verwendet die Standardschrift Helvetica; Umlaute und Sonderzeichen (ä, ö, ü, ß, Ø) werden unterstützt.
-- Entwickelt und getestet mit **VCarve Pro V12.5** unter Windows.
+- Entwickelt und getestet mit **VCarve Pro V12.5 und V13** unter Windows.
 
 ## Danke
 
